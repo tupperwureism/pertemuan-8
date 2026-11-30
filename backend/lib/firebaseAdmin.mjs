@@ -6,14 +6,20 @@ function readServiceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON belum dikonfigurasi.');
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
   } catch {
     throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON bukan JSON yang valid.');
   }
 }
 
-const app = getApps()[0] ?? initializeApp({ credential: cert(readServiceAccount()) });
+function getAdminApp() {
+  return getApps()[0] ?? initializeApp({ credential: cert(readServiceAccount()) });
+}
 
-export const adminAuth = getAuth(app);
-export const adminDb = getFirestore(app);
+export const getAdminAuth = () => getAuth(getAdminApp());
+export const getAdminDb = () => getFirestore(getAdminApp());
 export { FieldValue };

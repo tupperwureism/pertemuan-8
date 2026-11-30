@@ -5,10 +5,11 @@ Backend serverless untuk Midtrans Sandbox, Firebase Admin, Expo Push, dan templa
 ## Deploy ke Vercel
 
 1. Import repository ke Vercel dan atur **Root Directory** menjadi `backend`.
-2. Tambahkan env `MIDTRANS_SERVER_KEY` dari Midtrans Sandbox.
-3. Tambahkan env `FIREBASE_SERVICE_ACCOUNT_JSON` berupa isi JSON service account dalam satu baris.
-4. Tambahkan env `PUBLIC_BASE_URL` dengan URL deployment tanpa trailing slash, lalu deploy.
-5. Atur Payment Notification URL Midtrans Sandbox ke `https://<domain>/api/payments/webhook`.
+2. Tambahkan env `MIDTRANS_SERVER_KEY` dari Midtrans Sandbox untuk Snap/Core API.
+3. Tambahkan env `MIDTRANS_SIGNATURE_SECRET_KEY` dari bagian Signature Secret Key Midtrans untuk verifikasi webhook. Bila dashboard lama belum menyediakan key terpisah, backend akan memakai `MIDTRANS_SERVER_KEY` sebagai fallback.
+4. Tambahkan env `FIREBASE_SERVICE_ACCOUNT_JSON` berupa isi JSON service account dalam satu baris. Nilai `private_key` boleh masih memakai escape `\\n`; backend akan menormalisasinya saat runtime.
+5. Tambahkan env `PUBLIC_BASE_URL` dengan URL deployment tanpa trailing slash, lalu deploy.
+6. Atur Payment Notification URL Midtrans Sandbox ke `https://<domain>/api/payments/webhook`.
 
 Setelah deployment, bagikan URL yang sama kepada tim sebagai `EXPO_PUBLIC_PAYMENT_API_URL`. Jangan commit `.env`, service account JSON, atau server key.
 

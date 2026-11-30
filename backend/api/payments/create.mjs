@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-import { adminAuth, adminDb, FieldValue } from '../../lib/firebaseAdmin.mjs';
+import { FieldValue, getAdminAuth, getAdminDb } from '../../lib/firebaseAdmin.mjs';
 import { createSnapTransaction } from '../../lib/midtrans.mjs';
 
 function cors(res) {
@@ -20,7 +20,7 @@ async function authenticatedUser(req) {
   const match = req.headers.authorization?.match(/^Bearer\s+(.+)$/i);
   if (!match) throw Object.assign(new Error('Token autentikasi diperlukan.'), { status: 401 });
   try {
-    return await adminAuth.verifyIdToken(match[1]);
+    return await getAdminAuth().verifyIdToken(match[1]);
   } catch {
     throw Object.assign(new Error('Token autentikasi tidak valid.'), { status: 401 });
   }
@@ -32,6 +32,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
 
   try {
+    const adminDb = getAdminDb();
     const decoded = await authenticatedUser(req);
     const fineId = bodyOf(req).fineId;
     if (typeof fineId !== 'string' || !fineId.trim() || fineId.length > 200) {

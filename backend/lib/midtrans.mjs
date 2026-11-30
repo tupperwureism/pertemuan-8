@@ -4,9 +4,13 @@ const SNAP_URL = 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 const STATUS_BASE_URL = 'https://api.sandbox.midtrans.com/v2';
 
 function serverKey() {
-  const key = process.env.MIDTRANS_SERVER_KEY;
+  const key = process.env.MIDTRANS_SERVER_KEY?.trim();
   if (!key) throw new Error('MIDTRANS_SERVER_KEY belum dikonfigurasi.');
   return key;
+}
+
+function signatureSecretKey() {
+  return process.env.MIDTRANS_SIGNATURE_SECRET_KEY?.trim() || serverKey();
 }
 
 function authorizationHeader() {
@@ -14,12 +18,20 @@ function authorizationHeader() {
 }
 
 async function parseResponse(response) {
-  const payload = await response.json().catch(() => null);
+  const raw = await response.text();
+  let payload = null;
+  if (raw) {
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      payload = { status_message: raw.slice(0, 500) };
+    }
+  }
   if (!response.ok) {
     const message = payload?.error_messages?.join?.(', ')
       ?? payload?.status_message
-      ?? `Midtrans HTTP ${response.status}`;
-    throw new Error(message);
+      ?? 'Respons Midtrans tidak memiliki detail pesan.';
+    throw new Error(`Midtrans HTTP ${response.status}: ${message}`);
   }
   return payload;
 }
@@ -74,7 +86,7 @@ export function verifyMidtransSignature({
   }
   const expected = crypto
     .createHash('sha512')
-    .update(`${orderId}${statusCode}${grossAmount}${serverKey()}`)
+    .update(`${orderId}${statusCode}${grossAmount}${signatureSecretKey()}`)
     .digest('hex');
   const actualBuffer = Buffer.from(signatureKey, 'utf8');
   const expectedBuffer = Buffer.from(expected, 'utf8');
@@ -101,5 +113,28 @@ export async function getMidtransStatus(orderId) {
   const response = await fetch(`${STATUS_BASE_URL}/${encodeURIComponent(orderId)}/status`, {
     headers: { Accept: 'application/json', Authorization: authorizationHeader() },
   });
-  return parseResponse(response);
+  if (response.status === 404) {
+    const raw = await response.text();
+    let payload = null;
+    try {
+      payload = raw ? JSON.parse(raw) : null;
+    } catch {
+      payload = null;
+    }
+    return {
+      notFound: true,
+      status_code: '404',
+      status_message: payload?.status_message ?? 'Transaksi belum dipilih di Midtrans.',
+    };
+  }
+  const payload = await parseResponse(response);
+  if (String(payload?.status_code ?? '') === '404') {
+    return {
+      ...payload,
+      notFound: true,
+      status_code: '404',
+      status_message: payload?.status_message ?? 'Transaksi belum dipilih di Midtrans.',
+    };
+  }
+  return payload;
 }

@@ -1,4 +1,4 @@
-import { adminAuth, adminDb } from '../../lib/firebaseAdmin.mjs';
+import { getAdminAuth, getAdminDb } from '../../lib/firebaseAdmin.mjs';
 import { getMidtransStatus } from '../../lib/midtrans.mjs';
 import { applyPaymentStatus } from './webhook.mjs';
 
@@ -19,7 +19,7 @@ async function authenticatedUser(req) {
   const match = req.headers.authorization?.match(/^Bearer\s+(.+)$/i);
   if (!match) throw Object.assign(new Error('Token autentikasi diperlukan.'), { status: 401 });
   try {
-    return await adminAuth.verifyIdToken(match[1]);
+    return await getAdminAuth().verifyIdToken(match[1]);
   } catch {
     throw Object.assign(new Error('Token autentikasi tidak valid.'), { status: 401 });
   }
@@ -31,6 +31,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
 
   try {
+    const adminDb = getAdminDb();
     const decoded = await authenticatedUser(req);
     const orderId = bodyOf(req).orderId;
     if (typeof orderId !== 'string' || !orderId.trim() || orderId.length > 100) {
@@ -48,10 +49,22 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'Transaksi bukan milik pengguna aktif.' });
     }
 
-    const midtransPayload = await getMidtransStatus(orderId.trim());
-    const result = await applyPaymentStatus(orderId.trim(), midtransPayload);
+    const cleanOrderId = orderId.trim();
+    const midtransPayload = await getMidtransStatus(cleanOrderId);
+    if (midtransPayload?.notFound || String(midtransPayload?.status_code ?? '') === '404') {
+      const fineSnap = await adminDb.collection('fines').doc(payment.fineId).get();
+      const fineStatus = fineSnap.exists ? fineSnap.data()?.status : null;
+      return res.status(200).json({
+        orderId: cleanOrderId,
+        fineId: payment.fineId,
+        status: fineStatus === 'PAID' ? 'success' : payment.status,
+        fineStatus,
+      });
+    }
+
+    const result = await applyPaymentStatus(cleanOrderId, midtransPayload);
     return res.status(200).json({
-      orderId: orderId.trim(),
+      orderId: cleanOrderId,
       fineId: result.fineId,
       status: result.status,
       fineStatus: result.fineStatus,

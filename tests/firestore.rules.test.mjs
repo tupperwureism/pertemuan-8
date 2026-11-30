@@ -43,6 +43,7 @@ let env;
 const asisten = () => env.authenticatedContext('ast1', { email: 'ast@x.id' }).firestore();
 const asistenLain = () => env.authenticatedContext('ast2', { email: 'ast2@x.id' }).firestore();
 const aslab = () => env.authenticatedContext('lab1', { email: 'lab@x.id' }).firestore();
+const aslabLain = () => env.authenticatedContext('lab2', { email: 'lab2@x.id' }).firestore();
 const praktikanA = () => env.authenticatedContext('prkA', { email: 'a@x.id' }).firestore();
 const praktikanB = () => env.authenticatedContext('prkB', { email: 'b@x.id' }).firestore();
 const outsider = () => env.authenticatedContext('prkC', { email: 'c@x.id' }).firestore();
@@ -79,6 +80,7 @@ beforeEach(async () => {
     await profile('ast1', 'asisten', 'ast@x.id');
     await profile('ast2', 'asisten', 'ast2@x.id');
     await profile('lab1', 'aslab', 'lab@x.id');
+    await profile('lab2', 'aslab', 'lab2@x.id');
     await profile('prkA', 'praktikan', 'a@x.id');
     await profile('prkB', 'praktikan', 'b@x.id');
     await profile('prkC', 'praktikan', 'c@x.id');
@@ -121,6 +123,7 @@ beforeEach(async () => {
       longitude: LAB_LNG,
       radiusMeter: LAB_RADIUS,
       cosLat: LAB_COS_LAT,
+      fineAmount: 25000,
       createdBy: 'ast1',
       createdAt: ts(0),
       updatedAt: ts(0),
@@ -431,7 +434,7 @@ describe('fondasi Sprint 4', () => {
     gracePeriodMinutes: 10,
   });
 
-  const fine = () => ({
+  const fine = (overrides = {}) => ({
     attendanceId: `${OPEN_SESSION}_prkB`,
     sessionId: OPEN_SESSION,
     classId: CLASS_ID,
@@ -447,6 +450,7 @@ describe('fondasi Sprint 4', () => {
     issuedAt: serverTimestamp(),
     paidAt: null,
     updatedAt: serverTimestamp(),
+    ...overrides,
   });
 
   it('aslab dapat membaca semua kelas/sesi dan mengelola labMembers', async () => {
@@ -460,6 +464,15 @@ describe('fondasi Sprint 4', () => {
       updatedAt: serverTimestamp(),
     }));
     await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('aslab lain dapat memperbarui labMembers yang dibuat aslab pertama', async () => {
+    const ref = doc(aslab(), 'labMembers', `${LAB_ID}_prkA`);
+    await assertSucceeds(setDoc(ref, labMember()));
+    await assertSucceeds(updateDoc(doc(aslabLain(), 'labMembers', `${LAB_ID}_prkA`), {
+      nama: 'Praktikan A Diperbarui',
+      updatedAt: serverTimestamp(),
+    }));
   });
 
   it('asisten dan praktikan tidak dapat mengelola labMembers', async () => {
@@ -500,6 +513,42 @@ describe('fondasi Sprint 4', () => {
     batch.set(doc(db, 'attendances', `${OPEN_SESSION}_prkB`), attendanceWithTimeliness());
     batch.set(doc(db, 'fines', `${OPEN_SESSION}_prkB`), fine());
     await assertSucceeds(batch.commit());
+  });
+
+  it('menolak denda untuk presensi tepat waktu atau nominal yang tidak sesuai lab', async () => {
+    const db = praktikanB();
+    await assertSucceeds(setDoc(doc(db, 'attendances', `${OPEN_SESSION}_prkB`), {
+      ...attendanceWithTimeliness(),
+      timeliness: 'TEPAT_WAKTU',
+      lateMinutes: 0,
+    }));
+    await assertFails(setDoc(doc(db, 'fines', `${OPEN_SESSION}_prkB`), fine()));
+
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await deleteDoc(doc(ctx.firestore(), 'attendances', `${OPEN_SESSION}_prkB`));
+    });
+
+    await assertSucceeds(setDoc(doc(db, 'attendances', `${LAB_SESSION}_prkB`), {
+      sessionId: LAB_SESSION,
+      classId: CLASS_ID,
+      praktikanUid: 'prkB',
+      attendedAt: serverTimestamp(),
+      labId: LAB_ID,
+      latitude: LAB_LAT + 0.0001,
+      longitude: LAB_LNG,
+      accuracy: 15,
+      distanceMeter: 11,
+      timeliness: 'TERLAMBAT',
+      lateMinutes: 12,
+      gracePeriodMinutes: 10,
+    }));
+    await assertFails(setDoc(doc(db, 'fines', `${LAB_SESSION}_prkB`), fine({
+      attendanceId: `${LAB_SESSION}_prkB`,
+      sessionId: LAB_SESSION,
+      labId: LAB_ID,
+      labName: 'Lab Mobile 1',
+      amount: 10000,
+    })));
   });
 
   it('praktikan dan aslab tidak dapat menulis paymentTransactions', async () => {
@@ -555,9 +604,11 @@ describe('pushTokens (Sprint 3)', () => {
     await assertSucceeds(deleteDoc(refB));
   });
 
-  it('asisten boleh get token per UID tetapi ditolak saat query list', async () => {
+  it('asisten dan aslab boleh get token per UID tetapi ditolak saat query list', async () => {
     await assertSucceeds(getDoc(doc(asisten(), 'pushTokens', 'prkA')));
+    await assertSucceeds(getDoc(doc(aslab(), 'pushTokens', 'prkA')));
     await assertFails(getDocs(collection(asisten(), 'pushTokens')));
+    await assertFails(getDocs(collection(aslab(), 'pushTokens')));
   });
 
   it('praktikan lain, asisten (delete), dan anonim ditolak', async () => {

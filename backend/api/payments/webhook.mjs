@@ -1,4 +1,4 @@
-import { adminDb, FieldValue } from '../../lib/firebaseAdmin.mjs';
+import { FieldValue, getAdminDb } from '../../lib/firebaseAdmin.mjs';
 import { sendExpoPush } from '../../lib/expoPush.mjs';
 import { mapMidtransStatus, verifyMidtransSignature } from '../../lib/midtrans.mjs';
 
@@ -10,6 +10,7 @@ function bodyOf(req) {
 }
 
 export async function applyPaymentStatus(orderId, payload) {
+  const adminDb = getAdminDb();
   const transactionRef = adminDb.collection('paymentTransactions').doc(orderId);
   const mappedStatus = mapMidtransStatus(payload.transaction_status, payload.fraud_status);
 
@@ -26,19 +27,60 @@ export async function applyPaymentStatus(orderId, payload) {
     }
     const fine = fineSnap.data();
 
-    // Status sukses/PAID bersifat final: webhook duplikat atau kedaluwarsa tidak boleh menurunkannya.
-    if (payment.status === 'success' || fine.status === 'PAID') {
+    // Transaksi yang sudah sukses bersifat final; webhook duplikat tidak boleh menurunkannya.
+    if (payment.status === 'success') {
       return {
         status: payment.status,
         fineStatus: fine.status,
         fineId: payment.fineId,
         sessionId: payment.sessionId,
         praktikanUid: payment.praktikanUid,
-        shouldNotify: false,
+        notifyKind: null,
+      };
+    }
+
+    // Denda dapat sudah dibayar oleh order lain. Order lama yang kemudian gagal tetap ditutup,
+    // tetapi status denda tidak boleh diturunkan dan pengguna tidak perlu menerima push gagal.
+    if (fine.status === 'PAID') {
+      if (mappedStatus === 'failed' && payment.status !== 'failed') {
+        transaction.update(transactionRef, {
+          status: 'failed',
+          paymentType: payload.payment_type ?? payment.paymentType ?? null,
+          midtransTransactionId:
+            payload.transaction_id ?? payment.midtransTransactionId ?? null,
+          midtransTransactionStatus:
+            payload.transaction_status ?? payment.midtransTransactionStatus ?? null,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return {
+        status: mappedStatus === 'failed' ? 'failed' : payment.status,
+        fineStatus: 'PAID',
+        fineId: payment.fineId,
+        sessionId: payment.sessionId,
+        praktikanUid: payment.praktikanUid,
+        notifyKind: null,
       };
     }
 
     const changed = payment.status !== mappedStatus;
+    const isFirstPendingConfirmation = mappedStatus === 'pending'
+      && payload.transaction_status === 'pending'
+      && !payment.midtransTransactionStatus;
+    const notifyKind = changed ? mappedStatus : (isFirstPendingConfirmation ? 'pending' : null);
+
+    // Tidak ada perubahan status atau metadata konfirmasi pertama: webhook ini idempoten.
+    if (!changed && !isFirstPendingConfirmation) {
+      return {
+        status: payment.status,
+        fineStatus: fine.status,
+        fineId: payment.fineId,
+        sessionId: payment.sessionId,
+        praktikanUid: payment.praktikanUid,
+        notifyKind: null,
+      };
+    }
+
     const paymentUpdate = {
       status: mappedStatus,
       paymentType: payload.payment_type ?? null,
@@ -65,19 +107,34 @@ export async function applyPaymentStatus(orderId, payload) {
       fineId: payment.fineId,
       sessionId: payment.sessionId,
       praktikanUid: payment.praktikanUid,
-      shouldNotify: changed,
+      notifyKind,
     };
   });
 
-  if (result.shouldNotify) {
-    const success = result.status === 'success';
+  if (result.notifyKind) {
+    const messages = {
+      success: {
+        title: 'Pembayaran Denda Berhasil',
+        body: 'Pembayaran Anda telah diverifikasi. Tagihan sekarang berstatus lunas.',
+        type: 'PAYMENT_SUCCESS',
+      },
+      pending: {
+        title: 'Pembayaran Menunggu Penyelesaian',
+        body: 'Metode pembayaran sudah dibuat di Midtrans. Selesaikan pembayaran sebelum batas waktu berakhir.',
+        type: 'PAYMENT_FAILED',
+      },
+      failed: {
+        title: 'Pembayaran Denda Belum Selesai',
+        body: 'Pembayaran gagal, dibatalkan, atau kedaluwarsa. Silakan periksa dan coba bayar kembali.',
+        type: 'PAYMENT_FAILED',
+      },
+    };
+    const message = messages[result.notifyKind];
     await sendExpoPush(result.praktikanUid, {
-      title: success ? 'Pembayaran Denda Berhasil' : 'Pembayaran Denda Belum Selesai',
-      body: success
-        ? 'Pembayaran Anda telah diverifikasi. Tagihan sekarang berstatus lunas.'
-        : 'Pembayaran gagal atau belum diselesaikan. Silakan periksa dan coba kembali.',
+      title: message.title,
+      body: message.body,
       data: {
-        type: success ? 'PAYMENT_SUCCESS' : 'PAYMENT_FAILED',
+        type: message.type,
         fineId: result.fineId,
         orderId,
         sessionId: result.sessionId,

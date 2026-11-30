@@ -1,9 +1,10 @@
-import { adminDb } from './firebaseAdmin.mjs';
+import { getAdminDb } from './firebaseAdmin.mjs';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 export async function sendExpoPush(uid, { title, body, data }) {
   try {
+    const adminDb = getAdminDb();
     const tokenSnap = await adminDb.collection('pushTokens').doc(uid).get();
     const token = tokenSnap.data()?.token;
     if (typeof token !== 'string' || !token.trim()) return;

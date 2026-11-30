@@ -419,7 +419,7 @@ service cloud.firestore {
         && shortText(data.nama, 100)
         && shortText(data.nomorInduk, 30)
         && shortText(data.email, 320)
-        && data.assignedBy == request.auth.uid
+        && shortText(data.assignedBy, 128)
         && data.updatedAt == request.time;
     }
 
@@ -430,6 +430,7 @@ service cloud.firestore {
 
       allow create: if isAslab()
         && validLabMemberFields(request.resource.data, memberId)
+        && request.resource.data.assignedBy == request.auth.uid
         && request.resource.data.assignedAt == request.time;
 
       allow update: if isAslab()
@@ -468,7 +469,12 @@ service cloud.firestore {
         && data.issuedAt == request.time
         && data.updatedAt == request.time
         && existsAfter(attendancePath(data.sessionId, data.praktikanUid))
-        && getAfter(attendancePath(data.sessionId, data.praktikanUid)).data.classId == data.classId;
+        && getAfter(attendancePath(data.sessionId, data.praktikanUid)).data.classId == data.classId
+        && getAfter(attendancePath(data.sessionId, data.praktikanUid)).data.timeliness == 'TERLAMBAT'
+        && (data.labId == null
+            ? data.amount == 10000
+            : (labExists(data.labId)
+                && data.amount == labData(data.labId).get('fineAmount', 10000)));
     }
 
     match /fines/{fineId} {
@@ -501,7 +507,7 @@ service cloud.firestore {
     }
 
     match /pushTokens/{uid} {
-      allow get: if isOwner(uid) || isAsisten();
+      allow get: if isOwner(uid) || isStaff();
       allow list: if false;
 
       allow create, update: if isOwner(uid)

@@ -62,7 +62,7 @@ export default function RegisterScreen() {
           <View style={styles.header}>
             <Text style={styles.title}>Daftar Praktikan</Text>
             <Text style={styles.subtitle}>
-              Akun asisten dibuat oleh admin. Pendaftaran di sini selalu sebagai praktikan.
+              Akun Asprak dan Aslab dibuat oleh admin. Pendaftaran di sini selalu sebagai praktikan.
             </Text>
           </View>
 

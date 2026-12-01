@@ -203,7 +203,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
         <View style={styles.centered}>
           <Text style={styles.emptyTitle}>Akses Dibatasi</Text>
           <Text style={styles.emptyText}>
-            Hanya asisten yang dapat memeriksa dan memberikan keputusan izin.
+            Hanya Asprak yang dapat memeriksa dan memberikan keputusan izin.
           </Text>
           <Pressable
             style={styles.primaryButton}
@@ -254,7 +254,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
             <Text style={styles.backButtonText}>‹</Text>
           </Pressable>
           <View style={styles.topBarCopy}>
-            <Text style={styles.eyebrow}>MODUL ASISTEN · DETAIL IZIN</Text>
+            <Text style={styles.eyebrow}>MODUL ASPRAK · DETAIL IZIN</Text>
             <Text style={styles.pageTitle}>Pemeriksaan izin</Text>
           </View>
         </View>
@@ -310,7 +310,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
           <View style={styles.noteBanner}>
             <Text style={styles.noteHeading}>Catatan:</Text>
             <Text style={styles.noteBody}>
-              Hasil AI hanya informasi pendukung. Keputusan tetap dilakukan asisten.
+              Hasil AI hanya informasi pendukung. Keputusan tetap dilakukan Asprak.
             </Text>
           </View>
         </View>
@@ -319,7 +319,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
 
         {isPending ? (
           <View style={styles.decisionCard}>
-            <Text style={styles.decisionTitle}>Keputusan Manual Asisten</Text>
+            <Text style={styles.decisionTitle}>Keputusan Manual Asprak</Text>
             <Text style={styles.decisionSubtitle}>
               Periksa alasan praktikan di atas, lalu pilih keputusan akhir di bawah ini.
             </Text>
@@ -352,7 +352,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
             </Text>
             <Text style={styles.decidedInfoText}>
               Diperiksa pada {formatTime(permission.reviewedAt)} oleh{' '}
-              {reviewer ? `${reviewer.nama}${reviewer.nomorInduk ? ` (${reviewer.nomorInduk})` : ''}` : 'Asisten'}.
+              {reviewer ? `${reviewer.nama}${reviewer.nomorInduk ? ` (${reviewer.nomorInduk})` : ''}` : 'Asprak'}.
             </Text>
           </View>
         )}

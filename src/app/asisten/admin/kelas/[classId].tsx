@@ -58,6 +58,17 @@ export default function AdminClassDetailScreen() {
     () => (allSessions ?? []).filter((s) => s.classId === classId),
     [allSessions, classId],
   );
+  const classLab = useMemo(
+    () => (labs ?? []).find((lab) => lab.classId === classId) ?? null,
+    [labs, classId],
+  );
+  const sortedLabs = useMemo(() => {
+    const list = labs ?? [];
+    if (!classId) return list;
+    return [...list].sort(
+      (a, b) => Number(b.classId === classId) - Number(a.classId === classId),
+    );
+  }, [labs, classId]);
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -122,7 +133,12 @@ export default function AdminClassDetailScreen() {
             selesai: toTimeInput(session.endsAt, '10:00'),
             catatan: session.catatan,
           }
-        : { ...EMPTY_SESSION_FORM, tanggal: toDateInput(null) },
+        : {
+            ...EMPTY_SESSION_FORM,
+            labId: classLab ? classLab.id : null,
+            ruangan: classLab ? classLab.nama : '',
+            tanggal: toDateInput(null),
+          },
     );
     openDialog({ type: 'session', session });
   };
@@ -268,13 +284,15 @@ export default function AdminClassDetailScreen() {
                   >
                     <Text style={styles.linkText}>Ubah</Text>
                   </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => openDialog({ type: 'deleteSession', session: s })}
-                    style={styles.dangerLink}
-                  >
-                    <Text style={styles.dangerLinkText}>Hapus</Text>
-                  </Pressable>
+                  {s.status === 'BELUM_DIBUKA' ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => openDialog({ type: 'deleteSession', session: s })}
+                      style={styles.dangerLink}
+                    >
+                      <Text style={styles.dangerLinkText}>Hapus</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               </View>
             ))
@@ -310,8 +328,9 @@ export default function AdminClassDetailScreen() {
               <Text style={styles.muted}>Memuat daftar laboratorium...</Text>
             ) : hasLabs ? (
               <View style={styles.labChipsWrap}>
-                {availableLabs.map((lab) => {
+                {sortedLabs.map((lab) => {
                   const selected = sessionForm.labId === lab.id;
+                  const isClassLab = lab.classId === cls.id;
                   return (
                     <Pressable
                       key={lab.id}
@@ -327,7 +346,7 @@ export default function AdminClassDetailScreen() {
                       style={[styles.labChip, selected && styles.labChipSelected]}
                     >
                       <Text style={[styles.labChipText, selected && styles.labChipTextSelected]}>
-                        {lab.nama} ({lab.radiusMeter} m)
+                        {lab.nama} ({lab.radiusMeter} m){isClassLab ? ' · Lab Kelas Ini' : ''}
                       </Text>
                     </Pressable>
                   );

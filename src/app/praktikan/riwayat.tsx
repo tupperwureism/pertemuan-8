@@ -252,7 +252,7 @@ export default function AttendanceHistoryScreen() {
               const sess = sessionMap[item.sessionId];
               const cls = classMap[item.classId];
               const title = cls
-                ? `${cls.mataPraktikum} - ${sess ? sess.judul : ''}`
+                ? (sess ? `${cls.mataPraktikum} - ${sess.judul}` : cls.mataPraktikum)
                 : (sess?.judul ?? `Sesi ${item.sessionId}`);
               const kelasLabel = cls?.kodeKelas ?? cls?.nama ?? item.classId;
               const isLate = item.timeliness === 'TERLAMBAT';

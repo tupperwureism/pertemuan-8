@@ -70,7 +70,7 @@ export default function PetaLabScreen() {
             ]}
           >
             <Text style={styles.emptyTitle}>Belum ada laboratorium</Text>
-            <Text style={styles.emptyText}>Asisten dapat menambahkannya melalui menu Kelola Laboratorium.</Text>
+            <Text style={styles.emptyText}>Aslab dapat menambahkannya melalui menu Kelola Laboratorium.</Text>
           </View>
         ) : null}
 

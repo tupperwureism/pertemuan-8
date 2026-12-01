@@ -127,7 +127,7 @@ export default function AsistenPermissionListScreen() {
         <View style={styles.centered}>
           <Text style={styles.unauthorizedTitle}>Akses Dibatasi</Text>
           <Text style={styles.unauthorizedText}>
-            Halaman pemeriksaan izin hanya dapat diakses oleh pengguna dengan peran Asisten.
+            Halaman pemeriksaan izin hanya dapat diakses oleh pengguna dengan peran Asprak.
           </Text>
           <Pressable
             style={styles.primaryButton}
@@ -153,7 +153,7 @@ export default function AsistenPermissionListScreen() {
             <Text style={styles.backButtonText}>‹</Text>
           </Pressable>
           <View style={styles.topBarCopy}>
-            <Text style={styles.eyebrow}>MODUL ASISTEN · IZIN</Text>
+            <Text style={styles.eyebrow}>MODUL ASPRAK · IZIN</Text>
             <Text style={styles.pageTitle}>Pemeriksaan pengajuan izin</Text>
           </View>
         </View>

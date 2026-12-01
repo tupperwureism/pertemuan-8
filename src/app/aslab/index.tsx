@@ -6,8 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   colors,
   ConfirmSheet,
+  ErrorBanner,
   ErrorState,
   LoadingState,
+  PrimaryButton,
 } from '@/components/screen-kit';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/hooks/use-subscription';
@@ -66,6 +68,7 @@ const TX_STATUS_BADGE: Record<
 export default function AslabDashboardScreen() {
   const { profile, signOut } = useAuth();
   const [period, setPeriod] = useState<DashboardPeriod>('WEEK');
+  const [nowMs] = useState(() => Date.now());
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -109,12 +112,21 @@ export default function AslabDashboardScreen() {
   );
 
   const { data: labs, loading: loadingLabs, error: errorLabs, retry: retryLabs } = useSubscription(subLabs);
-  const { data: members } = useSubscription(subMembers);
-  const { data: users } = useSubscription(subUsers);
+  const { data: members, error: errorMembers, retry: retryMembers } = useSubscription(subMembers);
+  const { data: users, error: errorUsers, retry: retryUsers } = useSubscription(subUsers);
   const { data: sessions, loading: loadingSessions, error: errorSessions, retry: retrySessions } =
     useSubscription(subSessions);
-  const { data: fines } = useSubscription(subFines);
-  const { data: transactions } = useSubscription(subTxs);
+  const { data: fines, error: errorFines, retry: retryFines } = useSubscription(subFines);
+  const { data: transactions, error: errorTransactions, retry: retryTransactions } =
+    useSubscription(subTxs);
+
+  const secondaryError = errorMembers ?? errorUsers ?? errorFines ?? errorTransactions;
+  const retrySecondary = () => {
+    if (errorMembers) retryMembers();
+    if (errorUsers) retryUsers();
+    if (errorFines) retryFines();
+    if (errorTransactions) retryTransactions();
+  };
 
   const usersById = useMemo(() => {
     const map: Record<string, UserDoc> = {};
@@ -132,13 +144,15 @@ export default function AslabDashboardScreen() {
     return map;
   }, [labs]);
 
-  const uniquePraktikanCount = useMemo(() => {
-    const fromMembers = new Set(
-      (members ?? []).filter((m) => m.role === 'praktikan').map((m) => m.uid),
-    );
-    if (fromMembers.size > 0) return fromMembers.size;
-    return (users ?? []).filter((u) => u.role === 'praktikan').length;
-  }, [members, users]);
+  const assignedPraktikanCount = useMemo(
+    () => new Set((members ?? []).filter((m) => m.role === 'praktikan').map((m) => m.uid)).size,
+    [members],
+  );
+
+  const registeredPraktikanCount = useMemo(
+    () => (users ?? []).filter((u) => u.role === 'praktikan').length,
+    [users],
+  );
 
   const periodSessions = useMemo(
     () => (sessions ?? []).filter((s) => isInPeriod(s.startsAt?.toDate(), period)),
@@ -192,12 +206,20 @@ export default function AslabDashboardScreen() {
   const labStatusRows = useMemo(() => {
     const allSessions = sessions ?? [];
     return (labs ?? []).map((lab) => {
+      const normalizedLabName = lab.nama.trim().toLowerCase();
       const matching = allSessions.filter(
-        (s) => s.labId === lab.id || (lab.classId && s.classId === lab.classId),
+        (s) =>
+          s.labId === lab.id ||
+          (lab.classId && s.classId === lab.classId) ||
+          (!s.labId && s.ruangan.trim().toLowerCase() === normalizedLabName),
       );
       const openSession = matching.find((s) => s.status === 'DIBUKA');
       const upcomingSession = matching
-        .filter((s) => s.status === 'BELUM_DIBUKA')
+        .filter(
+          (s) =>
+            s.status === 'BELUM_DIBUKA' &&
+            (s.endsAt?.toMillis() ?? s.startsAt?.toMillis() ?? 0) > nowMs,
+        )
         .sort((a, b) => (a.startsAt?.toMillis() ?? 0) - (b.startsAt?.toMillis() ?? 0))[0];
 
       const relevant: SessionDoc | undefined = openSession ?? upcomingSession;
@@ -209,7 +231,7 @@ export default function AslabDashboardScreen() {
 
       return { lab, badge, relevant };
     });
-  }, [labs, sessions]);
+  }, [labs, sessions, nowMs]);
 
   const handleConfirmLogout = async () => {
     setSigningOut(true);
@@ -326,6 +348,16 @@ export default function AslabDashboardScreen() {
           </View>
         </View>
 
+        {/* Error Listener Sekunder */}
+        {secondaryError ? (
+          <View style={styles.secondaryErrorBox}>
+            <ErrorBanner
+              message={`Sebagian data dashboard gagal dimuat: ${getErrorMessage(secondaryError)}`}
+            />
+            <PrimaryButton label="Muat ulang" tone="neutral" onPress={retrySecondary} />
+          </View>
+        ) : null}
+
         {/* Ringkasan KPI */}
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
@@ -333,8 +365,10 @@ export default function AslabDashboardScreen() {
             <Text style={styles.kpiLabel}>Laboratorium</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiValue}>{uniquePraktikanCount}</Text>
-            <Text style={styles.kpiLabel}>Praktikan Aktif</Text>
+            <Text style={styles.kpiValue}>{assignedPraktikanCount}</Text>
+            <Text style={styles.kpiLabel}>
+              Praktikan di Lab (dari {registeredPraktikanCount} akun terdaftar)
+            </Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={[styles.kpiValue, { color: colors.success }]}>
@@ -558,6 +592,7 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: colors.asisten },
   filterChipText: { fontSize: 12, fontWeight: '700', color: colors.label },
   filterChipTextActive: { color: '#FFFFFF' },
+  secondaryErrorBox: { gap: 8 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: {
     width: '48%',

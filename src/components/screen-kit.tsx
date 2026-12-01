@@ -2,9 +2,10 @@
  * Komponen kecil bersama untuk layar Sprint 2 (login, register, admin asisten, state kosong/error).
  * Token warna dan bentuk mengikuti UI Sprint 1: slate netral, biru = praktikan, ungu = asisten.
  */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,6 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
 } from 'react-native';
@@ -202,7 +204,7 @@ export function ConfirmSheet({
   );
 }
 
-/** Sheet berisi form (tambah/ubah) dengan judul. */
+/** Sheet berisi form (tambah/ubah) dengan judul yang menyesuaikan tinggi keyboard Android. */
 export function FormSheet({
   visible,
   title,
@@ -214,17 +216,53 @@ export function FormSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const { height: windowHeight } = useWindowDimensions();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+      setKeyboardHeight(0);
+    };
+  }, [visible]);
+
+  const effectiveKeyboardHeight = visible ? keyboardHeight : 0;
+  const isAndroidKeyboardOpen = Platform.OS === 'android' && effectiveKeyboardHeight > 0;
+  const sheetMaxHeight = isAndroidKeyboardOpen
+    ? Math.max(240, windowHeight - effectiveKeyboardHeight - 48)
+    : '90%';
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.overlay}
+        style={[
+          styles.overlay,
+          isAndroidKeyboardOpen && { paddingBottom: effectiveKeyboardHeight },
+        ]}
       >
         <Pressable accessibilityLabel="Tutup form" style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, styles.formSheet]}>
+        <View
+          style={[
+            styles.sheet,
+            styles.formSheet,
+            { maxHeight: sheetMaxHeight },
+            isAndroidKeyboardOpen && styles.formSheetKeyboardOpen,
+          ]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>{title}</Text>
-          {children}
+          <View style={styles.formBody}>{children}</View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -294,7 +332,9 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 14,
   },
-  formSheet: { maxHeight: '90%' },
+  formSheet: { maxHeight: '90%', flexShrink: 1 },
+  formSheetKeyboardOpen: { paddingBottom: 16 },
+  formBody: { flexShrink: 1 },
   sheetHandle: {
     alignSelf: 'center',
     width: 40,

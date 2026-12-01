@@ -194,7 +194,7 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
   const statusMeta = STATUS_META[effectiveStatus];
 
   const courseTitle = classDoc
-    ? `${classDoc.mataPraktikum} — ${ session?.judul ?? '' }`
+    ? `${classDoc.mataPraktikum}: ${session?.judul ?? ''}`
     : (session?.judul ?? dummyFallback?.namaPraktikum ?? 'Sesi Praktikum');
   const kodeKelas = classDoc?.kodeKelas ?? classDoc?.nama ?? dummyFallback?.kelas ?? '-';
   const ruangan = session?.ruangan ?? dummyFallback?.ruangan ?? '-';
@@ -326,7 +326,7 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
             <View style={styles.infoCard}>
               <Text style={styles.infoIcon}>i</Text>
               <View style={styles.infoCopy}>
-                <Text style={styles.infoTitle}>Catatan asisten</Text>
+                <Text style={styles.infoTitle}>Catatan Asprak</Text>
                 <Text style={styles.infoText}>{catatanAsisten}</Text>
               </View>
             </View>
@@ -342,27 +342,67 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
             </Text>
           </View>
 
-          {attendance ? (
-            <View style={styles.successCard}>
-              <View style={styles.successIcon}>
-                <Text style={styles.successIconText}>✓</Text>
-              </View>
-              <View style={styles.successCopy}>
-                <Text style={styles.successTitle}>Sudah presensi</Text>
-                <Text style={styles.successText}>
-                  Kehadiran {studentName} tercatat pada {formatTimestamp(attendance.attendedAt)}.
-                </Text>
-                {typeof attendance.distanceMeter === 'number' ? (
-                  <Text style={styles.successMeta}>
-                    Jarak tercatat: {attendance.distanceMeter} m dari titik laboratorium.
+          {attendance ? (() => {
+            const isLate = attendance.timeliness === 'TERLAMBAT';
+            const lateMinutes = attendance.lateMinutes ?? 0;
+            const timelinessLabel = isLate
+              ? lateMinutes > 0
+                ? `Terlambat (+${lateMinutes} mnt)`
+                : 'Terlambat'
+              : 'Tepat Waktu';
+
+            return (
+              <View style={[styles.successCard, isLate && styles.lateCard]}>
+                <View style={[styles.successIcon, isLate && styles.lateIcon]}>
+                  <Text style={styles.successIconText}>{isLate ? '!' : '✓'}</Text>
+                </View>
+                <View style={styles.successCopy}>
+                  <View style={styles.successTitleRow}>
+                    <Text style={[styles.successTitle, isLate && styles.lateTitle]}>
+                      Sudah presensi
+                    </Text>
+                    <View
+                      style={[
+                        styles.timelinessBadge,
+                        isLate ? styles.timelinessLate : styles.timelinessOnTime,
+                      ]}>
+                      <Text
+                        style={[
+                          styles.timelinessBadgeText,
+                          isLate ? styles.timelinessTextLate : styles.timelinessTextOnTime,
+                        ]}>
+                        {timelinessLabel}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.successText, isLate && styles.lateText]}>
+                    Kehadiran {studentName} tercatat pada {formatTimestamp(attendance.attendedAt)}.
                   </Text>
-                ) : null}
-                {attendance.catatan ? (
-                  <Text style={styles.successNote}>“{attendance.catatan}”</Text>
-                ) : null}
+                  {typeof attendance.distanceMeter === 'number' ? (
+                    <Text style={[styles.successMeta, isLate && styles.lateMeta]}>
+                      Jarak tercatat: {attendance.distanceMeter} m dari titik laboratorium.
+                    </Text>
+                  ) : null}
+                  {attendance.catatan ? (
+                    <Text style={styles.successNote}>“{attendance.catatan}”</Text>
+                  ) : null}
+                  {isLate ? (
+                    <View style={styles.fineBox}>
+                      <Text style={styles.fineBoxText}>
+                        Tagihan denda keterlambatan telah diterbitkan. Pembayaran denda tidak mengubah status kehadiran pada sesi ini.
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => router.push('/praktikan/denda' as Href)}
+                        style={({ pressed }) => [styles.fineButton, pressed && styles.pressed]}>
+                        <Text style={styles.fineButtonText}>Lihat &amp; Bayar Denda</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
               </View>
-            </View>
-          ) : (
+            );
+          })() : (
             <View style={styles.formCard}>
               <Text style={styles.attendanceSummaryTitle}>
                 {hasLabValidation
@@ -387,7 +427,7 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
                 <View style={styles.disabledNotice}>
                   <Text style={styles.disabledNoticeText}>
                     {effectiveStatus === 'BELUM_DIBUKA'
-                      ? 'Sesi belum dibuka oleh asisten. Anda tetap dapat membuka halaman presensi untuk mengecek kesiapan lokasi.'
+                      ? 'Sesi belum dibuka oleh Asprak. Anda tetap dapat membuka halaman presensi untuk mengecek kesiapan lokasi.'
                       : 'Sesi praktikum sudah ditutup.'}
                   </Text>
                 </View>
@@ -651,27 +691,79 @@ const styles = StyleSheet.create({
   successCard: {
     alignItems: 'flex-start',
     backgroundColor: '#ECFDF3',
-    borderColor: '#ABEFC6',
+    borderColor: '#86EFAC',
     borderRadius: 20,
     borderWidth: 1,
     flexDirection: 'row',
     gap: 13,
     padding: 18,
   },
+  lateCard: {
+    backgroundColor: '#FFF7ED',
+    borderColor: '#FDBA74',
+  },
   successIcon: {
     alignItems: 'center',
-    backgroundColor: '#17B26A',
+    backgroundColor: '#15803D',
     borderRadius: 16,
     height: 32,
     justifyContent: 'center',
     width: 32,
   },
+  lateIcon: {
+    backgroundColor: '#C2410C',
+  },
   successIconText: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
-  successCopy: { flex: 1 },
-  successTitle: { color: '#05603A', fontSize: 16, fontWeight: '800' },
-  successText: { color: '#276749', fontSize: 13, lineHeight: 20, marginTop: 4 },
+  successCopy: { flex: 1, minWidth: 0 },
+  successTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  successTitle: { color: '#166534', fontSize: 16, fontWeight: '800' },
+  lateTitle: { color: '#9A3412' },
+  timelinessBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  timelinessOnTime: {
+    backgroundColor: '#DCFCE7',
+    borderColor: '#86EFAC',
+  },
+  timelinessLate: {
+    backgroundColor: '#FFEDD5',
+    borderColor: '#FDBA74',
+  },
+  timelinessBadgeText: { fontSize: 11, fontWeight: '800' },
+  timelinessTextOnTime: { color: '#166534' },
+  timelinessTextLate: { color: '#9A3412' },
+  successText: { color: '#166534', fontSize: 13, lineHeight: 20, marginTop: 4 },
+  lateText: { color: '#9A3412' },
   successMeta: { color: '#166534', fontSize: 12, fontWeight: '700', marginTop: 4 },
-  successNote: { color: '#344054', fontSize: 13, fontStyle: 'italic', marginTop: 8 },
+  lateMeta: { color: '#9A3412' },
+  successNote: { color: '#334155', fontSize: 13, fontStyle: 'italic', marginTop: 8 },
+  fineBox: {
+    backgroundColor: '#FFEDD5',
+    borderColor: '#FDBA74',
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+    marginTop: 10,
+    padding: 12,
+  },
+  fineBoxText: { color: '#9A3412', fontSize: 12, fontWeight: '600', lineHeight: 18 },
+  fineButton: {
+    alignItems: 'center',
+    backgroundColor: '#DC2626',
+    borderRadius: 12,
+    justifyContent: 'center',
+    minHeight: 46,
+    paddingHorizontal: 14,
+  },
+  fineButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   primaryButton: {
     alignItems: 'center',
     backgroundColor: '#2D5BDB',

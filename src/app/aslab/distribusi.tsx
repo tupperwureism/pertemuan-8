@@ -1,11 +1,20 @@
 import { router, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BulkReviewList } from '@/components/aslab/bulk-review-list';
 import {
   colors,
+  ConfirmSheet,
   EmptyState,
   ErrorBanner,
   ErrorState,
@@ -24,13 +33,14 @@ import {
 import {
   assignUsersToLab,
   moveMemberBetweenLabs,
+  removeMemberFromLab,
   subscribeAllLabs,
   subscribeAllUsers,
   subscribeLabMembers,
   type BulkOperationSummary,
 } from '@/services/aslabService';
 import { getErrorMessage } from '@/services/authService';
-import type { UserRole } from '@/types/firebase';
+import type { LabMemberDoc, UserRole } from '@/types/firebase';
 
 type Tab = 'praktikan' | 'asprak' | 'pindah';
 type InsertMode = 'single' | 'bulk';
@@ -80,6 +90,7 @@ export default function AslabDistributionScreen() {
   const [selectedMemberUid, setSelectedMemberUid] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState<LabMemberDoc | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [noticeMsg, setNoticeMsg] = useState('');
   const [summary, setSummary] = useState<BulkOperationSummary | null>(null);
@@ -230,6 +241,26 @@ export default function AslabDistributionScreen() {
     }
   };
 
+  const handleConfirmRemove = async () => {
+    if (!memberToRemove) return;
+    setSaving(true);
+    clearFeedback();
+    try {
+      await removeMemberFromLab({
+        labId: memberToRemove.labId,
+        uid: memberToRemove.uid,
+        role: memberToRemove.role,
+      });
+      setNoticeMsg(`${memberToRemove.nama} dikeluarkan dari laboratorium (jadwal sesi tetap utuh).`);
+      setMemberToRemove(null);
+    } catch (e) {
+      setErrorMsg(getErrorMessage(e));
+      setMemberToRemove(null);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const renderLabChips = (selected: string, onSelect: (id: string) => void, excludeId?: string) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
       {(labs ?? [])
@@ -270,6 +301,16 @@ export default function AslabDistributionScreen() {
                   <Text style={styles.memberBadgeText}>
                     {m.nama} ({m.nomorInduk})
                   </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Keluarkan ${m.nama} dari lab`}
+                    disabled={saving}
+                    onPress={() => setMemberToRemove(m)}
+                    hitSlop={6}
+                    style={styles.memberRemoveBtn}
+                  >
+                    <Text style={styles.memberRemoveText}>× Hapus</Text>
+                  </Pressable>
                 </View>
               ))}
             </View>
@@ -532,29 +573,41 @@ export default function AslabDistributionScreen() {
           }
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
-          {noticeMsg ? (
-            <View style={styles.noticeBox}>
-              <Text style={styles.noticeText}>✅ {noticeMsg}</Text>
-            </View>
-          ) : null}
-          {summary ? (
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryTitle}>
-                Ringkasan: {summary.succeeded} berhasil · {summary.failed.length} gagal
-              </Text>
-              {summary.failed.map((f, i) => (
-                <Text key={`${f.label}-${i}`} style={styles.summaryFailItem}>
-                  • {f.label}: {f.reason}
+        <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
+          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+            {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
+            {noticeMsg ? (
+              <View style={styles.noticeBox}>
+                <Text style={styles.noticeText}>✅ {noticeMsg}</Text>
+              </View>
+            ) : null}
+            {summary ? (
+              <View style={styles.summaryBox}>
+                <Text style={styles.summaryTitle}>
+                  Ringkasan: {summary.succeeded} berhasil · {summary.failed.length} gagal
                 </Text>
-              ))}
-            </View>
-          ) : null}
+                {summary.failed.map((f, i) => (
+                  <Text key={`${f.label}-${i}`} style={styles.summaryFailItem}>
+                    • {f.label}: {f.reason}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
 
-          {activeTab === 'pindah' ? renderMoveTab() : renderAssignTab()}
-        </ScrollView>
+            {activeTab === 'pindah' ? renderMoveTab() : renderAssignTab()}
+          </ScrollView>
+        </KeyboardAvoidingView>
       )}
+
+      <ConfirmSheet
+        visible={memberToRemove !== null}
+        title="Keluarkan anggota dari lab?"
+        message={`"${memberToRemove?.nama ?? ''}" akan dikeluarkan dari laboratorium ini beserta keanggotaan kelas pendampingnya. Jadwal sesi praktikum tidak akan berubah.`}
+        confirmLabel="Ya, Keluarkan"
+        loading={saving}
+        onConfirm={() => void handleConfirmRemove()}
+        onCancel={() => setMemberToRemove(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -605,12 +658,23 @@ const styles = StyleSheet.create({
   chipTextActive: { color: '#6D28D9' },
   memberChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   memberBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: '#F1F5F9',
     borderRadius: 8,
-    paddingHorizontal: 8,
+    paddingLeft: 8,
+    paddingRight: 4,
     paddingVertical: 4,
   },
   memberBadgeText: { fontSize: 11, fontWeight: '600', color: colors.label },
+  memberRemoveBtn: {
+    backgroundColor: colors.dangerBg,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  memberRemoveText: { fontSize: 11, fontWeight: '700', color: colors.dangerText },
   subModeRow: { flexDirection: 'row', gap: 8 },
   subModeBtn: {
     flex: 1,

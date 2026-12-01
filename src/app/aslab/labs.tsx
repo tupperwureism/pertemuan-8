@@ -1,6 +1,15 @@
 import { router, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BulkReviewList } from '@/components/aslab/bulk-review-list';
@@ -303,7 +312,8 @@ export default function AslabLabsScreen() {
   };
 
   const renderBulkMode = () => (
-    <ScrollView contentContainerStyle={styles.bulkContent} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
+      <ScrollView contentContainerStyle={styles.bulkContent} keyboardShouldPersistTaps="handled">
       <View style={styles.bulkCard}>
         <Text style={styles.bulkTitle}>Bulk Insert Lab (1 Mata Kuliah)</Text>
         <Text style={styles.helperNote}>
@@ -382,7 +392,8 @@ export default function AslabLabsScreen() {
           onSubmit={(accepted) => void handleSubmitBulk(accepted)}
         />
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 
   const formDialog = dialog?.type === 'form' ? dialog : null;
@@ -559,7 +570,7 @@ export default function AslabLabsScreen() {
       <ConfirmSheet
         visible={deleteDialog !== null}
         title="Hapus laboratorium ini?"
-        message={`Laboratorium "${deleteDialog?.lab.nama ?? ''}" dan daftar anggota lab-nya akan dihapus.${dialogError && deleteDialog ? `\n\n${dialogError}` : ''}`}
+        message={`Laboratorium "${deleteDialog?.lab.nama ?? ''}" dan daftar anggota lab-nya akan dihapus permanen. Sesi praktikum yang masih memakai laboratorium ini tidak akan bisa dipresensi sampai Asprak memilih ulang laboratorium pada sesi tersebut.${dialogError && deleteDialog ? `\n\n${dialogError}` : ''}`}
         confirmLabel="Ya, Hapus Lab"
         loading={saving}
         onConfirm={() => void handleDelete()}

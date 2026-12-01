@@ -8,9 +8,11 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from '@react-native-firebase/firestore';
 
 import { cosLatitude } from '@/lib/geo';
@@ -408,10 +410,8 @@ export async function deleteLabAslab(labId: string): Promise<void> {
   const cleanId = labId.trim();
   if (!cleanId) throw new Error('ID laboratorium tidak valid.');
 
-  const membersSnap = await getDocs(labMembersCol());
-  const toDelete = membersSnap.docs
-    .filter((d) => (d.data() as { labId?: string }).labId === cleanId)
-    .map((d) => d.ref);
+  const membersSnap = await getDocs(query(labMembersCol(), where('labId', '==', cleanId)));
+  const toDelete = membersSnap.docs.map((d) => d.ref);
   await commitBatchDeletes(toDelete);
   await deleteDoc(labDocRef(cleanId));
 }
@@ -627,6 +627,63 @@ export async function moveMemberBetweenLabs(input: {
   } else if (memberRole === 'aslab') {
     await updateDoc(labDocRef(toLab.id), {
       aslabIds: arrayUnion(uid),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+/**
+ * Mengeluarkan praktikan / asprak / aslab dari sebuah lab tanpa mengubah dokumen sessions.
+ */
+export async function removeMemberFromLab(input: {
+  labId: string;
+  uid: string;
+  role?: UserRole;
+}): Promise<void> {
+  const actorUid = requireUid();
+  const labId = input.labId.trim();
+  const uid = input.uid.trim();
+  if (!labId || !uid) {
+    throw new Error('Laboratorium dan anggota wajib dipilih.');
+  }
+
+  const [labSnap, memberSnap] = await Promise.all([
+    getDoc(labDocRef(labId)),
+    getDoc(labMemberDocRef(labId, uid)),
+  ]);
+  const lab = withId<LabDoc>(labSnap);
+  const member = withId<LabMemberDoc>(memberSnap);
+  const memberRole: UserRole | undefined = input.role ?? member?.role;
+
+  if (member) {
+    await deleteDoc(labMemberDocRef(labId, uid));
+  }
+
+  if (memberRole === 'praktikan' && lab?.classId) {
+    await deleteDoc(classMemberDocRef(lab.classId, uid)).catch(() => undefined);
+  } else if (memberRole === 'asisten' && lab) {
+    await updateDoc(labDocRef(lab.id), {
+      asprakIds: arrayRemove(uid),
+      updatedAt: serverTimestamp(),
+    });
+    if (lab.classId) {
+      const classSnap = await getDoc(classDocRef(lab.classId));
+      if (classSnap.exists()) {
+        const currentAssistants =
+          ((classSnap.data() as { assistantIds?: string[] }).assistantIds ?? []).filter(
+            (id) => id !== uid,
+          );
+        const nextAssistants =
+          currentAssistants.length > 0 ? currentAssistants : [lab.createdBy || actorUid];
+        await updateDoc(classDocRef(lab.classId), {
+          assistantIds: nextAssistants,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+  } else if (memberRole === 'aslab' && lab) {
+    await updateDoc(labDocRef(lab.id), {
+      aslabIds: arrayRemove(uid),
       updatedAt: serverTimestamp(),
     });
   }

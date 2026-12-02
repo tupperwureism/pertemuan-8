@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/screen-kit';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { MapSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useDeviceLocation } from '@/hooks/use-device-location';
 import { useLabs } from '@/hooks/use-firestore-data';
@@ -178,9 +179,9 @@ const styles = StyleSheet.create({
   floatingBannerOffset: { top: 120 },
   bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   flex1: { flex: 1 },
-  bannerTitle: { fontSize: 13, fontWeight: '800' },
-  bannerText: { fontSize: 12, lineHeight: 17 },
+  bannerTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  bannerText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   bannerActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
   actionPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  actionPillText: { fontSize: 11, fontWeight: '800' },
+  actionPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
 });

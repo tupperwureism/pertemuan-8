@@ -1,10 +1,11 @@
 :root {
   --font-display:
-    'Plus Jakarta Sans', 'Inter', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    'InstrumentSans-Regular', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  --font-rounded: 'SF Pro Rounded', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-rounded:
+    'InstrumentSans-SemiBold', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Newsreader-Medium', Georgia, 'Times New Roman', serif;
 }
 
 html,
@@ -13,14 +14,25 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
+  font-family: var(--font-display);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body,
+input,
+textarea,
+button,
+select {
+  font-family: var(--font-display);
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  font-synthesis: none;
 }
 
 :focus-visible {

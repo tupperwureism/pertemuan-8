@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '@/components/screen-kit';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useVisibleClasses } from '@/hooks/use-firestore-data';
 import { getErrorMessage } from '@/services/authService';
@@ -142,8 +143,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   flex1: { flex: 1, gap: 2 },
-  infoTitle: { fontSize: 15, fontWeight: '800' },
-  infoSub: { fontSize: 12, lineHeight: 18 },
+  infoTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  infoSub: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   grid: { gap: 12 },
   gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   card: {
@@ -159,15 +160,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   codeBadge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  codeBadgeText: { fontSize: 12, fontWeight: '800' },
-  cardTitle: { fontSize: 17, fontWeight: '800' },
-  cardSub: { fontSize: 13 },
+  codeBadgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  cardSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13 },
   actionStrip: {
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
     marginTop: 4,
   },
-  actionStripText: { fontSize: 12, fontWeight: '700' },
+  actionStripText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   pressed: { opacity: 0.85 },
 });

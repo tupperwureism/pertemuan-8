@@ -56,7 +56,10 @@ function JadwalRoleWorkspace({ activeRole }: { activeRole: 'praktikan' | 'asiste
   return (
     <JadwalWorkspace
       role={activeRole}
-      userName={profile?.nama ?? (activeRole === 'asisten' ? 'Asprak' : 'Praktikan')}
+      userName={
+        profile?.nama?.replace(/\s+/g, ' ').trim() ||
+        (activeRole === 'asisten' ? 'Asprak' : 'Praktikan')
+      }
       sessions={sessions ?? []}
       classes={classes ?? []}
       labs={labs ?? []}

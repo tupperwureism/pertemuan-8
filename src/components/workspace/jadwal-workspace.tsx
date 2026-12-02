@@ -8,6 +8,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell, type QuestNavItem } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { PushRegistrationStatus } from '@/hooks/use-push-registration';
 import { formatSessionTime } from '@/lib/format';
@@ -98,6 +99,8 @@ export function JadwalWorkspace({
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
   const isTablet = width >= 640;
+  const cleanUserName =
+    userName.replace(/\s+/g, ' ').trim() || (role === 'asisten' ? 'Asprak' : 'Praktikan');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<JadwalFilterType>('SEMUA');
@@ -568,7 +571,7 @@ export function JadwalWorkspace({
       onSearchChange={setSearchQuery}
       topControls={filterBarNode}
       roleOverride={role}
-      userNameOverride={userName}
+      userNameOverride={cleanUserName}
       onNavigateOverride={onNavigateOverride}
     >
       {loading ? (
@@ -617,7 +620,7 @@ export function JadwalWorkspace({
               <View style={styles.heroHeaderRow}>
                 <View style={styles.flex1}>
                   <Text style={[styles.greetingTitle, { color: palette.ink }]}>
-                    Halo, {userName}
+                    {`Halo, ${cleanUserName}`}
                   </Text>
                   <Text style={[styles.greetingSub, { color: palette.inkMuted }]}>
                     {role === 'asisten'
@@ -881,7 +884,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
-  filterPillText: { fontSize: 12, fontWeight: '700' },
+  filterPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   noticeBanner: {
     borderRadius: 16,
     borderWidth: 1,
@@ -891,7 +894,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  noticeText: { flex: 1, fontSize: 13, fontWeight: '700' },
+  noticeText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   asymmetricRow: { gap: 14 },
   asymmetricRowDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 18 },
   card: {
@@ -908,8 +911,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  greetingTitle: { fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
-  greetingSub: { fontSize: 13, lineHeight: 19, marginTop: 2 },
+  greetingTitle: {
+    fontFamily: FontFamilies.serifMedium,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+  },
+  greetingSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19, marginTop: 2 },
   heroOutlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -919,7 +927,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  heroOutlinePillText: { fontSize: 12, fontWeight: '700' },
+  heroOutlinePillText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   spotlightPanel: {
     borderRadius: 18,
     padding: 14,
@@ -935,9 +943,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spotlightLabel: { fontSize: 11, fontWeight: '700' },
-  spotlightTitle: { fontSize: 15, fontWeight: '800', marginTop: 1 },
-  spotlightSub: { fontSize: 12, marginTop: 2 },
+  spotlightLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  spotlightTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17, marginTop: 1 },
+  spotlightSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   spotlightBtn: {
     borderRadius: 999,
     paddingHorizontal: 16,
@@ -946,17 +959,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  spotlightBtnText: { fontSize: 13, fontWeight: '800' },
+  spotlightBtnText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   calHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  calMonthText: { fontSize: 15, fontWeight: '800', textTransform: 'capitalize' },
+  calMonthText: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 16,
+    textTransform: 'capitalize',
+  },
   calNavGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   resetDateBtn: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  resetDateText: { fontSize: 11, fontWeight: '700' },
+  resetDateText: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
   calStepBtn: {
     width: 30,
     height: 30,
@@ -972,8 +989,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
-  dayShort: { fontSize: 11, fontWeight: '600' },
-  dayNumber: { fontSize: 13, fontWeight: '800' },
+  dayShort: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  dayNumber: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 13,
+    fontVariant: ['tabular-nums'],
+  },
   sessionDot: { width: 5, height: 5, borderRadius: 999 },
   mainColumn: { flex: 1.55, gap: 12 },
   sideColumn: { flex: 1, minWidth: 280 },
@@ -983,8 +1004,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
-  sectionFilterTag: { fontSize: 12, fontWeight: '600' },
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  sectionFilterTag: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   sessionsGrid: { gap: 12 },
   sessionsGridTablet: { gap: 14 },
   sessionCard: {
@@ -1000,13 +1021,23 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kelasChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  kelasChipText: { fontSize: 12, fontWeight: '700' },
+  kelasChipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   statusBadge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  statusBadgeText: { fontSize: 11, fontWeight: '800' },
-  sessionTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  statusBadgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  sessionTitle: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 19,
+    lineHeight: 25,
+    letterSpacing: -0.2,
+  },
   sessionMetaStack: { gap: 6 },
   metaLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  metaText: { fontSize: 13, flex: 1 },
+  metaText: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    flex: 1,
+    fontVariant: ['tabular-nums'],
+  },
   sessionFooterActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1021,7 +1052,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  cardPrimaryActionText: { fontSize: 13, fontWeight: '800' },
+  cardPrimaryActionText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   cardSecondaryAction: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1032,25 +1063,34 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     minHeight: 42,
   },
-  cardSecondaryActionText: { fontSize: 13, fontWeight: '700' },
+  cardSecondaryActionText: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  cardHeading: { fontSize: 16, fontWeight: '800' },
+  cardHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
   smallPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  smallPillText: { fontSize: 11, fontWeight: '800' },
+  smallPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   subCard: { borderRadius: 18, padding: 14, gap: 4 },
   subCardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  subCardTitle: { fontSize: 13, fontWeight: '800' },
-  subCardValue: { fontSize: 19, fontWeight: '800', marginTop: 2 },
-  subCardMeta: { fontSize: 12, lineHeight: 17 },
+  subCardTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  subCardValue: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 21,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  subCardMeta: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   statMiniGrid: { flexDirection: 'row', gap: 10 },
   statMiniBox: { flex: 1, borderRadius: 16, padding: 14, gap: 3 },
-  statMiniNum: { fontSize: 22, fontWeight: '800' },
-  statMiniLabel: { fontSize: 12, fontWeight: '600' },
+  statMiniNum: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 24,
+    fontVariant: ['tabular-nums'],
+  },
+  statMiniLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   quickStack: { gap: 8 },
   quickTile: {
     flexDirection: 'row',
@@ -1067,8 +1107,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tileTitle: { fontSize: 14, fontWeight: '800' },
-  tileSub: { fontSize: 12 },
+  tileTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  tileSub: { fontFamily: FontFamilies.sansRegular, fontSize: 12 },
   countDot: {
     minWidth: 26,
     height: 26,
@@ -1077,7 +1117,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 7,
   },
-  countDotText: { fontSize: 12, fontWeight: '800' },
+  countDotText: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   flex1: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.85 },
 });

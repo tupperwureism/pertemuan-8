@@ -26,7 +26,7 @@ export function buildLeafletHtml(): string {
       }
 
       .leaflet-control-attribution {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
         font-size: 10px;
       }
     </style>

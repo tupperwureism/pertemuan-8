@@ -2,6 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import { ErrorBanner, FormField, PrimaryButton } from '@/components/screen-kit';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { ThemeTogglePill } from '@/components/ui/quest-shell';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { friendlyError } from '@/services/authService';
@@ -65,7 +67,10 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.canvas }]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
         <ScrollView
           contentContainerStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
           keyboardShouldPersistTaps="handled"
@@ -84,14 +89,8 @@ export default function LoginScreen() {
                   { backgroundColor: palette.surface, borderColor: palette.border },
                 ]}
               >
-                <View style={[styles.heroPill, { backgroundColor: palette.accentSoftBg }]}>
-                  <Text style={[styles.heroPillText, { color: palette.accentSoftInk }]}>
-                    Akses berbasis peran akun
-                  </Text>
-                </View>
-
                 <Text style={[styles.heroTitle, { color: palette.ink }]}>
-                  Studio presensi praktikum lintas perangkat
+                  Presensi praktikum dalam satu ruang kerja
                 </Text>
                 <Text style={[styles.heroSubtitle, { color: palette.inkMuted }]}>
                   Setiap pengguna hanya melihat menu dan data sesuai perannya masing-masing pada ponsel, tablet, laptop, maupun web.
@@ -208,15 +207,13 @@ const styles = StyleSheet.create({
     gap: 14,
     justifyContent: 'center',
   },
-  heroPill: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  heroTitle: {
+    fontFamily: FontFamilies.serifMedium,
+    fontSize: 30,
+    lineHeight: 37,
+    letterSpacing: -0.4,
   },
-  heroPillText: { fontSize: 12, fontWeight: '800' },
-  heroTitle: { fontSize: 26, fontWeight: '800', lineHeight: 33, letterSpacing: -0.4 },
-  heroSubtitle: { fontSize: 14, lineHeight: 21 },
+  heroSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
   highlightsList: { gap: 10, marginTop: 6 },
   highlightRow: {
     flexDirection: 'row',
@@ -233,8 +230,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   highlightCopy: { flex: 1, gap: 2 },
-  highlightTitle: { fontSize: 13, fontWeight: '800' },
-  highlightBody: { fontSize: 12, lineHeight: 17 },
+  highlightTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  highlightBody: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   formCard: {
     borderRadius: 28,
     borderWidth: 1,
@@ -246,8 +243,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   formHeader: { gap: 6 },
-  formTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  formSubtitle: { fontSize: 13, lineHeight: 20 },
+  formTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 24, letterSpacing: -0.3 },
+  formSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 20 },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -256,6 +253,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingTop: 14,
   },
-  footerText: { fontSize: 13 },
-  footerLink: { fontSize: 13, fontWeight: '800', textDecorationLine: 'underline' },
+  footerText: { fontFamily: FontFamilies.sansRegular, fontSize: 13 },
+  footerLink: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 13,
+    textDecorationLine: 'underline',
+  },
 });

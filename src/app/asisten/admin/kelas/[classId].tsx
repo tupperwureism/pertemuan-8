@@ -16,6 +16,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import {
@@ -556,19 +557,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  noticeText: { flex: 1, fontSize: 13, fontWeight: '700' },
+  noticeText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
   codePill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  codePillText: { fontSize: 12, fontWeight: '800' },
-  classTitle: { fontSize: 20, fontWeight: '800' },
-  muted: { fontSize: 12, lineHeight: 18 },
+  codePillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  classTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 22 },
+  muted: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -577,27 +583,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
-  addBtnText: { fontSize: 12, fontWeight: '800' },
+  addBtnText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   stackGap: { gap: 4 },
   sessionRow: { borderRadius: 18, padding: 14, gap: 10 },
-  sessionName: { fontSize: 15, fontWeight: '800' },
+  sessionName: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
   sessionActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pillAction: {
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  pillActionText: { fontSize: 12, fontWeight: '700' },
+  pillActionText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   readBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  readBadgeText: { fontSize: 11, fontWeight: '700' },
+  readBadgeText: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
   memberRow: { borderRadius: 14, padding: 12, gap: 2 },
-  memberName: { fontSize: 14, fontWeight: '700' },
+  memberName: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
   sheetForm: { gap: 12, paddingBottom: 8 },
-  fieldLabel: { fontSize: 13, fontWeight: '700' },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   labChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   labChip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
-  labChipText: { fontSize: 12, fontWeight: '700' },
-  warningSmall: { fontSize: 12, lineHeight: 17 },
+  labChipText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  warningSmall: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   row: { flexDirection: 'row', gap: 10 },
   flex1: { flex: 1 },
 });

@@ -141,26 +141,40 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
-export const Fonts = Platform.select({
-  ios: {
-    sans: 'system-ui',
-    serif: 'ui-serif',
-    rounded: 'ui-rounded',
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+export const FontFamilies = {
+  serifMedium: Platform.select({
+    web: "'Newsreader-Medium', Georgia, 'Times New Roman', serif",
+    default: 'Newsreader-Medium',
+  }) as string,
+  serifSemiBold: Platform.select({
+    web: "'Newsreader-SemiBold', Georgia, 'Times New Roman', serif",
+    default: 'Newsreader-SemiBold',
+  }) as string,
+  sansRegular: Platform.select({
+    web: "'InstrumentSans-Regular', -apple-system, BlinkMacSystemFont, sans-serif",
+    default: 'InstrumentSans-Regular',
+  }) as string,
+  sansMedium: Platform.select({
+    web: "'InstrumentSans-Medium', -apple-system, BlinkMacSystemFont, sans-serif",
+    default: 'InstrumentSans-Medium',
+  }) as string,
+  sansSemiBold: Platform.select({
+    web: "'InstrumentSans-SemiBold', -apple-system, BlinkMacSystemFont, sans-serif",
+    default: 'InstrumentSans-SemiBold',
+  }) as string,
+  mono: Platform.select({
+    ios: 'Menlo',
+    web: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    default: 'monospace',
+  }) as string,
+} as const;
+
+export const Fonts = {
+  sans: FontFamilies.sansRegular,
+  serif: FontFamilies.serifMedium,
+  rounded: FontFamilies.sansSemiBold,
+  mono: FontFamilies.mono,
+} as const;
 
 export const Spacing = {
   half: 2,

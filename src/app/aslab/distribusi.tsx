@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +21,7 @@ import {
 } from '@/components/screen-kit';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useSubscription } from '@/hooks/use-subscription';
 import {
@@ -114,16 +116,26 @@ export default function AslabDistributionScreen() {
     [users, targetRole],
   );
 
+  const normalizedMembers = useMemo(
+    () =>
+      (members ?? []).map((m) => ({
+        ...m,
+        nama: m.nama.replace(/\s+/g, ' ').trim(),
+        nomorInduk: m.nomorInduk.replace(/\s+/g, ' ').trim(),
+      })),
+    [members],
+  );
+
   const labMembersForMove = useMemo(() => {
     const allowed: UserRole[] = moveRole === 'praktikan' ? ['praktikan'] : ['asisten', 'aslab'];
-    return (members ?? []).filter(
+    return normalizedMembers.filter(
       (m) => m.labId === activeFromLabId && allowed.includes(m.role),
     );
-  }, [members, activeFromLabId, moveRole]);
+  }, [normalizedMembers, activeFromLabId, moveRole]);
 
   const currentLabMembers = useMemo(
-    () => (members ?? []).filter((m) => m.labId === activeLabId && m.role === targetRole),
-    [members, activeLabId, targetRole],
+    () => normalizedMembers.filter((m) => m.labId === activeLabId && m.role === targetRole),
+    [normalizedMembers, activeLabId, targetRole],
   );
 
   const currentLabMemberUids = useMemo(
@@ -367,7 +379,10 @@ export default function AslabDistributionScreen() {
           />
         </View>
       ) : (
-        <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.flex1}
+        >
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
@@ -811,13 +826,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  chipText: { fontSize: 12, fontWeight: '700' },
+  chipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   content: { padding: 14, paddingBottom: 36, gap: 14 },
   sectionStack: { gap: 14 },
   card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
-  cardTitle: { fontSize: 16, fontWeight: '800' },
-  helperNote: { fontSize: 12, lineHeight: 18 },
-  subLabel: { fontSize: 13, fontWeight: '700', marginTop: 4 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  helperNote: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  subLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13, marginTop: 4 },
   memberChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   memberBadge: {
     flexDirection: 'row',
@@ -828,8 +843,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  memberBadgeText: { fontSize: 12, fontWeight: '700' },
-  memberRemoveText: { fontSize: 11, fontWeight: '800' },
+  memberBadgeText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  memberRemoveText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   subModeRow: { flexDirection: 'row', gap: 10 },
   subModeBtn: {
     flex: 1,
@@ -838,7 +857,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
   },
-  subModeText: { fontSize: 12, fontWeight: '800' },
+  subModeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   quickList: { gap: 8 },
   quickUserRow: {
     borderRadius: 16,
@@ -848,10 +867,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   quickUserDisabled: { opacity: 0.65 },
-  quickUserName: { fontSize: 14, fontWeight: '800' },
-  quickUserSub: { fontSize: 12 },
-  quickAddText: { fontSize: 12, fontWeight: '800' },
-  quickAddedText: { fontSize: 11, fontWeight: '700' },
+  quickUserName: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  quickUserSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  quickAddText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  quickAddedText: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
   rowGap: { flexDirection: 'row', gap: 10 },
   csvInput: {
     minHeight: 110,
@@ -859,9 +882,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 12,
     fontSize: 12,
-    fontFamily: 'monospace',
+    fontFamily: FontFamilies.mono,
     textAlignVertical: 'top',
   },
   infoBanner: { borderRadius: 16, borderWidth: 1, padding: 13 },
-  infoBannerText: { fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  infoBannerText: { fontFamily: FontFamilies.sansMedium, fontSize: 13, lineHeight: 19 },
 });

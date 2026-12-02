@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { LabActivityEntry } from '@/hooks/use-lab-activity';
 import { formatSessionTime } from '@/lib/format';
@@ -68,16 +69,21 @@ export function LabActivityCard({
 
 const styles = StyleSheet.create({
   section: { gap: 6 },
-  sectionTitle: { fontSize: 12, fontWeight: '800' },
+  sectionTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   card: { borderRadius: 16, padding: 12, gap: 5 },
   headingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   headingText: { flex: 1, gap: 2 },
-  praktikum: { fontSize: 14, fontWeight: '800' },
-  sessionTitle: { fontSize: 12, fontWeight: '600' },
-  meta: { fontSize: 12, fontWeight: '700' },
-  time: { fontSize: 11, lineHeight: 16 },
+  praktikum: { fontFamily: FontFamilies.serifSemiBold, fontSize: 15 },
+  sessionTitle: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  meta: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  time: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 11,
+    lineHeight: 16,
+    fontVariant: ['tabular-nums'],
+  },
   badge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
-  badgeText: { fontSize: 10, fontWeight: '800' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 10 },
   emptyCard: { borderRadius: 14, padding: 12 },
-  emptyText: { fontSize: 12, lineHeight: 17 },
+  emptyText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
 });

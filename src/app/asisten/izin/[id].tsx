@@ -12,6 +12,7 @@ import {
 import SentimentResultCard from '@/components/SentimentResultCard';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { subscribeClassById } from '@/services/attendanceService';
@@ -346,15 +347,25 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   flex1: { flex: 1 },
-  studentName: { fontSize: 18, fontWeight: '800' },
-  studentNim: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  studentName: { fontFamily: FontFamilies.serifSemiBold, fontSize: 20 },
+  studentNim: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   metaBox: { borderRadius: 16, padding: 13, gap: 4 },
-  metaLine: { fontSize: 13, lineHeight: 19 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  metaLine: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    lineHeight: 19,
+    fontVariant: ['tabular-nums'],
+  },
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
   reasonBox: { borderRadius: 16, padding: 14 },
-  reasonBody: { fontSize: 14, lineHeight: 21 },
-  aiNote: { fontSize: 12, lineHeight: 18 },
+  reasonBody: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
+  aiNote: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   actionsRow: { flexDirection: 'row', gap: 10 },
 });

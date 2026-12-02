@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { MonolineIcon, type MonolineIconName } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useReducedMotionPref } from '@/hooks/use-reduced-motion-pref';
 
@@ -318,7 +319,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  statusText: { fontSize: 12, fontWeight: '700' },
+  statusText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   board: { flex: 1 },
   shellRow: { flex: 1, flexDirection: 'row', gap: 14 },
   shellRowWide: { gap: 18 },

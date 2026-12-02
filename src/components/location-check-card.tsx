@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/screen-kit';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { DeviceLocationStatus } from '@/hooks/use-device-location';
 import { distanceMeters, isWithinRadius, MAX_ACCURACY_METER } from '@/lib/geo';
@@ -455,9 +456,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 5,
   },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  title: { fontSize: 15, fontWeight: '800' },
-  body: { fontSize: 13, lineHeight: 20 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  title: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  body: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    lineHeight: 20,
+    fontVariant: ['tabular-nums'],
+  },
   actions: { marginTop: 4 },
   actionsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   flex1: { flex: 1 },
@@ -467,6 +473,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  refreshChipText: { fontSize: 12, fontWeight: '800' },
+  refreshChipText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   pressed: { opacity: 0.75 },
 });

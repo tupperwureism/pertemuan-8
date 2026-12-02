@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
@@ -14,8 +15,15 @@ import { ThemeModeProvider, useThemeMode } from '@/context/ThemeModeContext';
 function RootNavigator() {
   const { status, initializing, registering } = useAuth();
   const { mode, palette } = useThemeMode();
+  const [fontsLoaded, fontError] = useFonts({
+    'Newsreader-Medium': require('../../assets/fonts/Newsreader-Medium.ttf'),
+    'Newsreader-SemiBold': require('../../assets/fonts/Newsreader-SemiBold.ttf'),
+    'InstrumentSans-Regular': require('../../assets/fonts/InstrumentSans-Regular.ttf'),
+    'InstrumentSans-Medium': require('../../assets/fonts/InstrumentSans-Medium.ttf'),
+    'InstrumentSans-SemiBold': require('../../assets/fonts/InstrumentSans-SemiBold.ttf'),
+  });
 
-  if (initializing || (status === 'loading' && !registering)) {
+  if ((!fontsLoaded && !fontError) || initializing || (status === 'loading' && !registering)) {
     return (
       <>
         <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />

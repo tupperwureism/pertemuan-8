@@ -6,6 +6,7 @@ import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit'
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useMyFines } from '@/hooks/use-payments';
@@ -317,8 +318,12 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 2,
   },
-  statNum: { fontSize: 24, fontWeight: '800' },
-  statLabel: { fontSize: 12, fontWeight: '600' },
+  statNum: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 26,
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -327,8 +332,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 14,
   },
-  alertTitle: { fontSize: 13, fontWeight: '800' },
-  alertSub: { fontSize: 12 },
+  alertTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  alertSub: { fontFamily: FontFamilies.sansRegular, fontSize: 12 },
   list: { gap: 12 },
   card: {
     borderRadius: 22,
@@ -344,12 +349,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitle: { fontSize: 15, fontWeight: '800' },
-  cardMeta: { fontSize: 12, marginTop: 2 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  cardMeta: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   noteBox: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9 },
-  noteText: { fontSize: 12, lineHeight: 18 },
+  noteText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   flex1: { flex: 1, minWidth: 140 },
   pressed: { opacity: 0.85 },
 });

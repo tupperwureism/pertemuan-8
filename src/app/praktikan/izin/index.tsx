@@ -6,6 +6,7 @@ import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit'
 import SentimentResultCard from '@/components/SentimentResultCard';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { getClassById } from '@/services/attendanceService';
@@ -275,14 +276,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   flex1: { flex: 1, minWidth: 180, gap: 3 },
-  cardMeta: { fontSize: 12, fontWeight: '700' },
-  cardTitle: { fontSize: 16, fontWeight: '800', lineHeight: 22 },
+  cardMeta: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17, lineHeight: 23 },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   reasonBox: { borderRadius: 16, padding: 14, gap: 4 },
-  reasonLabel: { fontSize: 11, fontWeight: '700' },
-  reasonValue: { fontSize: 14, lineHeight: 20 },
-  hintText: { fontSize: 12, lineHeight: 18 },
+  reasonLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  reasonValue: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 20 },
+  hintText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   footerRow: {
     borderTopWidth: 1,
     paddingTop: 10,
@@ -291,5 +292,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  footerTime: { fontSize: 11, fontWeight: '600' },
+  footerTime: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
 });

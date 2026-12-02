@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { SentimentAnalysisResult, SentimentLabel } from '@/services/aiService';
 
@@ -81,13 +82,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
   },
-  title: { fontSize: 13, fontWeight: '800' },
+  title: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   badge: {
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  badgeText: { fontSize: 11, fontWeight: '800', textTransform: 'capitalize' },
-  description: { fontSize: 12, lineHeight: 18 },
-  experimental: { fontSize: 11, fontStyle: 'italic' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11, textTransform: 'capitalize' },
+  description: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  experimental: { fontFamily: FontFamilies.sansRegular, fontSize: 11, fontStyle: 'italic' },
 });

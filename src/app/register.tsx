@@ -2,6 +2,7 @@ import { Link, type Href } from 'expo-router';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import { ErrorBanner, FormField, PrimaryButton } from '@/components/screen-kit';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { ThemeTogglePill } from '@/components/ui/quest-shell';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { friendlyError } from '@/services/authService';
@@ -84,7 +86,10 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.canvas }]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flex}
+      >
         <ScrollView
           contentContainerStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
           keyboardShouldPersistTaps="handled"
@@ -103,11 +108,6 @@ export default function RegisterScreen() {
                   { backgroundColor: palette.surface, borderColor: palette.border },
                 ]}
               >
-                <View style={[styles.pill, { backgroundColor: palette.accentSoftBg }]}>
-                  <Text style={[styles.pillText, { color: palette.accentSoftInk }]}>
-                    Akun Praktikan Baru
-                  </Text>
-                </View>
                 <Text style={[styles.infoTitle, { color: palette.ink }]}>
                   Mulai catat kehadiran praktikum Anda
                 </Text>
@@ -237,15 +237,13 @@ const styles = StyleSheet.create({
     gap: 14,
     justifyContent: 'center',
   },
-  pill: {
-    alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  infoTitle: {
+    fontFamily: FontFamilies.serifMedium,
+    fontSize: 28,
+    lineHeight: 35,
+    letterSpacing: -0.3,
   },
-  pillText: { fontSize: 12, fontWeight: '800' },
-  infoTitle: { fontSize: 24, fontWeight: '800', lineHeight: 31, letterSpacing: -0.3 },
-  infoBody: { fontSize: 14, lineHeight: 21 },
+  infoBody: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
   tipCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -254,7 +252,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginTop: 6,
   },
-  tipText: { flex: 1, fontSize: 12, lineHeight: 18 },
+  tipText: { flex: 1, fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   formCard: {
     borderRadius: 28,
     borderWidth: 1,
@@ -263,8 +261,8 @@ const styles = StyleSheet.create({
   },
   formCardWide: { flex: 1.1 },
   formHeader: { gap: 4 },
-  formTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
-  formSubtitle: { fontSize: 13, lineHeight: 19 },
+  formTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 24, letterSpacing: -0.3 },
+  formSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -272,6 +270,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingTop: 14,
   },
-  footerText: { fontSize: 13 },
-  footerLink: { fontSize: 13, fontWeight: '800', textDecorationLine: 'underline' },
+  footerText: { fontFamily: FontFamilies.sansRegular, fontSize: 13 },
+  footerLink: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 13,
+    textDecorationLine: 'underline',
+  },
 });

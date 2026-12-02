@@ -2,6 +2,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +24,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useDeviceLocation } from '@/hooks/use-device-location';
@@ -282,7 +284,10 @@ function PraktikanAttendanceContent({ sessionId }: { sessionId: string }) {
       onBack={goBack}
       roleOverride="praktikan"
     >
-      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -505,17 +510,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badge: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  studentMeta: { fontSize: 12, fontWeight: '600' },
-  sessionTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  studentMeta: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  sessionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 22, letterSpacing: -0.3 },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metaTile: { flex: 1, minWidth: 140, borderRadius: 16, padding: 12, gap: 3 },
   metaTileWide: { flexBasis: '100%' },
-  metaLabel: { fontSize: 11, fontWeight: '700' },
-  metaValue: { fontSize: 14, fontWeight: '700' },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
   policyBox: { borderRadius: 16, padding: 12, gap: 3 },
-  policyTitle: { fontSize: 13, fontWeight: '800' },
-  policySub: { fontSize: 12 },
+  policyTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  policySub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   errorStack: { gap: 10 },
   resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   resultIconCircle: {
@@ -525,15 +538,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardHeading: { fontSize: 16, fontWeight: '800' },
-  resultSub: { fontSize: 13, marginTop: 2 },
+  cardHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  resultSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   actionRow: { flexDirection: 'row', gap: 10 },
   noteInput: {
+    fontFamily: FontFamilies.sansRegular,
     minHeight: 84,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
     fontSize: 14,
   },
-  disabledHint: { fontSize: 12, lineHeight: 18 },
+  disabledHint: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
 });

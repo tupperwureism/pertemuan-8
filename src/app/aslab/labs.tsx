@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import {
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useSubscription } from '@/hooks/use-subscription';
 import {
@@ -426,7 +428,10 @@ export default function AslabLabsScreen() {
           </ScrollView>
         )
       ) : (
-        <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.flex1}
+        >
           <ScrollView
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
@@ -677,7 +682,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  tabPillText: { fontSize: 12, fontWeight: '700' },
+  tabPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -686,7 +691,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
-  addBtnText: { fontSize: 12, fontWeight: '800' },
+  addBtnText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   content: { padding: 14, paddingBottom: 36, gap: 14 },
   grid: { gap: 12 },
   gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
@@ -695,26 +700,34 @@ const styles = StyleSheet.create({
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   badgesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  cardTitle: { fontSize: 17, fontWeight: '800' },
-  cardSub: { fontSize: 13, fontWeight: '600' },
-  cardDesc: { fontSize: 12, lineHeight: 18 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  cardSub: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
+  cardDesc: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   policyStrip: { borderRadius: 14, padding: 12, gap: 3 },
-  policyText: { fontSize: 12, fontWeight: '700' },
-  coordText: { fontSize: 11 },
+  policyText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  coordText: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   actionsRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
   pillBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  pillBtnText: { fontSize: 12, fontWeight: '700' },
+  pillBtnText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   rowGap: { flexDirection: 'row', gap: 10 },
-  noticeText: { fontSize: 12, fontWeight: '700' },
-  fieldLabel: { fontSize: 13, fontWeight: '700' },
+  noticeText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   csvInput: {
     minHeight: 110,
     borderRadius: 14,
     borderWidth: 1,
     padding: 12,
     fontSize: 12,
-    fontFamily: 'monospace',
+    fontFamily: FontFamilies.mono,
     textAlignVertical: 'top',
   },
   sheetForm: { gap: 12, paddingBottom: 8 },

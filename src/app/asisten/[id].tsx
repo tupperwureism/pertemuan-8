@@ -2,6 +2,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import {
   useLabs,
@@ -172,7 +174,10 @@ export default function AsistenSessionDetailScreen() {
       onBack={goBack}
       roleOverride="asisten"
     >
-      <KeyboardAvoidingView behavior="padding" style={styles.flexOne}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.flexOne}
+      >
         <ScrollView
           contentContainerStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
           keyboardShouldPersistTaps="handled"
@@ -492,7 +497,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  noticeText: { flex: 1, fontSize: 13, fontWeight: '700' },
+  noticeText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   columns: { gap: 14 },
   columnsWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 18 },
   col: { gap: 14 },
@@ -507,15 +512,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kelasChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  kelasChipText: { fontSize: 12, fontWeight: '700' },
+  kelasChipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  sessionTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  sessionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 22, letterSpacing: -0.3 },
   metaStack: { gap: 4 },
-  metaLine: { fontSize: 13, lineHeight: 19 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
-  helpText: { fontSize: 13, lineHeight: 19 },
+  metaLine: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    lineHeight: 19,
+    fontVariant: ['tabular-nums'],
+  },
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  helpText: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   textArea: {
+    fontFamily: FontFamilies.sansRegular,
     minHeight: 84,
     borderRadius: 16,
     borderWidth: 1,
@@ -525,9 +536,13 @@ const styles = StyleSheet.create({
   buttonStack: { gap: 10 },
   pillRow: { flexDirection: 'row', gap: 6 },
   miniPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  miniPillText: { fontSize: 11, fontWeight: '800' },
+  miniPillText: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   emptyBox: { borderRadius: 16, padding: 16 },
-  emptyText: { fontSize: 13, lineHeight: 19 },
+  emptyText: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   listStack: { gap: 10 },
   recapRow: {
     borderRadius: 16,
@@ -536,10 +551,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  itemName: { fontSize: 14, fontWeight: '800' },
-  itemNim: { fontSize: 12, marginTop: 1 },
-  itemNote: { fontSize: 12, marginTop: 4 },
+  itemName: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  itemNim: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    marginTop: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  itemNote: { fontFamily: FontFamilies.sansRegular, fontSize: 12, marginTop: 4 },
   recapBadges: { alignItems: 'flex-end', gap: 5 },
   clockChip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  clockText: { fontSize: 11, fontWeight: '800' },
+  clockText: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
 });

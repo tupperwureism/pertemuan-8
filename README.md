@@ -31,13 +31,16 @@ Setiap pengguna hanya melihat navigasi, data, dan aksi sesuai perannya masing-ma
 5. **Denda Keterlambatan & Pembayaran Midtrans Snap**
    - Penerbitan tagihan otomatis bagi praktikan yang melewati masa toleransi laboratorium, pembayaran via Midtrans Snap, verifikasi status oleh backend (`backend/`), dan riwayat transaksi persisten.
 6. **UI/UX Ringan & Adaptif Multi-Perangkat**
-   - Rail ikon kiri untuk tablet/laptop/desktop, bilah navigasi bawah (`>= 48px` target sentuh) untuk handphone, toggle mode Terang/Gelap, skeleton preview berpola layout halaman, dan mikro-animasi `react-native-reanimated` (`transform` & `opacity` saja).
+   - Rail ikon kiri untuk tablet/laptop/desktop, bilah navigasi bawah (`>= 48px` target sentuh) untuk handphone, toggle mode Terang/Gelap, tipografi terbundel `Newsreader` & `Instrument Sans` (SIL OFL 1.1), skeleton preview berpola layout halaman, dan mikro-animasi `react-native-reanimated` (`transform` & `opacity` saja).
 
 ---
 
 ## Struktur Direktori Utama
 
 ```text
+├── assets/
+│   ├── fonts/                   # Tipografi lokal Newsreader & Instrument Sans (SIL OFL 1.1)
+│   └── images/                  # Ikon aplikasi, adaptive icon, splash icon, & favicon
 ├── backend/                     # Backend verifikasi & webhook Midtrans Snap
 ├── docs/                        # Dokumentasi sprint & SRS
 ├── firestore.rules              # Aturan keamanan Firestore (deny-by-default)

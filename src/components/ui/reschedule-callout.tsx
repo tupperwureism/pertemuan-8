@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { parseSessionCatatan } from '@/lib/schedule-adjustment';
 
@@ -53,14 +54,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  adjustedTitle: { fontSize: 12, fontWeight: '800' },
-  adjustedText: { fontSize: 13, lineHeight: 19, fontWeight: '600' },
+  adjustedTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  adjustedText: { fontFamily: FontFamilies.sansMedium, fontSize: 13, lineHeight: 19 },
   noteBox: {
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 2,
   },
-  noteLabel: { fontSize: 11, fontWeight: '700' },
-  noteText: { fontSize: 13, lineHeight: 19 },
+  noteLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  noteText: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
 });

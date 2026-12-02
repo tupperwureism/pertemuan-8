@@ -6,6 +6,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell, type QuestNavItem } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { formatSessionTime } from '@/lib/format';
 import { formatRupiah, isInPeriod, type DashboardPeriod } from '@/services/aslabService';
@@ -83,6 +84,8 @@ export function AslabWorkspace({
   const { palette } = useThemeMode();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 1024;
+  const cleanUserName = userName.replace(/\s+/g, ' ').trim() || 'Aslab';
+  const cleanUserCode = userCode.replace(/\s+/g, ' ').trim() || 'ASLAB';
 
   const [period, setPeriod] = useState<DashboardPeriod>('WEEK');
   const [searchQuery, setSearchQuery] = useState('');
@@ -275,13 +278,13 @@ export function AslabWorkspace({
     <QuestShell
       activeNav="aslab-home"
       title="Dashboard Aslab"
-      subtitle={`${userName} · ${userCode}`}
+      subtitle={`${cleanUserName} · ${cleanUserCode}`}
       searchValue={searchQuery}
       onSearchChange={setSearchQuery}
       searchPlaceholder="Cari laboratorium, sesi, atau transaksi denda..."
       topControls={periodFilterSlot}
       roleOverride="aslab"
-      userNameOverride={userName}
+      userNameOverride={cleanUserName}
       onNavigateOverride={onNavigateOverride}
     >
       {loading ? (
@@ -314,7 +317,7 @@ export function AslabWorkspace({
               ]}
             >
               <Text style={[styles.heroTitle, { color: palette.ink }]}>
-                Halo, {userName}
+                {`Halo, ${cleanUserName}`}
               </Text>
               <Text style={[styles.heroSub, { color: palette.inkMuted }]}>
                 Pantau okupansi ruangan, distribusi anggota lab, dan penerimaan denda keterlambatan.
@@ -635,7 +638,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  periodPillText: { fontSize: 12, fontWeight: '700' },
+  periodPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   scrollBody: { padding: 14, paddingBottom: 32, gap: 14 },
   scrollBodyDesktop: { padding: 6, paddingBottom: 28, gap: 18 },
   secondaryErrorWrap: { gap: 8 },
@@ -643,8 +646,13 @@ const styles = StyleSheet.create({
   asymmetricRowDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 18 },
   card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
   heroCard: { flex: 1.2 },
-  heroTitle: { fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
-  heroSub: { fontSize: 13, lineHeight: 19 },
+  heroTitle: {
+    fontFamily: FontFamilies.serifMedium,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+  },
+  heroSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   shortcutRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 4 },
   shortcutBox: {
     flex: 1,
@@ -661,7 +669,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  shortcutLabel: { fontSize: 13, fontWeight: '800' },
+  shortcutLabel: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiGridDesktop: { flex: 1, minWidth: 320 },
   kpiCard: {
@@ -672,14 +680,22 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 4,
   },
-  kpiValue: { fontSize: 24, fontWeight: '800' },
-  kpiValueSmall: { fontSize: 17, fontWeight: '800' },
-  kpiLabel: { fontSize: 12, fontWeight: '600' },
+  kpiValue: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 26,
+    fontVariant: ['tabular-nums'],
+  },
+  kpiValueSmall: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 19,
+    fontVariant: ['tabular-nums'],
+  },
+  kpiLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   mainCol: { flex: 1.35 },
   sideCol: { flex: 1 },
   colStack: { gap: 14 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
-  emptyNote: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  emptyNote: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   innerRow: { borderRadius: 16, padding: 13, gap: 6 },
   rowHeader: {
     flexDirection: 'row',
@@ -688,12 +704,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   flex1: { flex: 1, minWidth: 120 },
-  itemTitle: { fontSize: 14, fontWeight: '800' },
-  itemSub: { fontSize: 12 },
-  itemMeta: { fontSize: 11 },
-  itemTime: { fontSize: 12, fontWeight: '600' },
+  itemTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 15 },
+  itemSub: { fontFamily: FontFamilies.sansRegular, fontSize: 12 },
+  itemMeta: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+  itemTime: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   financeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -702,6 +726,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
-  financeAmount: { fontSize: 15, fontWeight: '800' },
+  financeAmount: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 16,
+    fontVariant: ['tabular-nums'],
+  },
   pressed: { opacity: 0.85 },
 });

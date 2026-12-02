@@ -14,6 +14,7 @@ import {
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useFine, useFineTransactions } from '@/hooks/use-payments';
@@ -549,10 +550,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  lateText: { fontSize: 12, fontWeight: '700' },
-  sessionTitle: { fontSize: 19, fontWeight: '800' },
-  labSub: { fontSize: 13 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  lateText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  sessionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 21 },
+  labSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13 },
   summaryBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -563,11 +568,21 @@ const styles = StyleSheet.create({
   },
   flex1: { flex: 1 },
   amountRight: { alignItems: 'flex-end' },
-  metaLabel: { fontSize: 12, fontWeight: '600' },
-  metaValue: { fontSize: 13, fontWeight: '700', marginTop: 2 },
-  amountLarge: { fontSize: 18, fontWeight: '800', marginTop: 2 },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 13,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  amountLarge: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 20,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   infoBanner: { borderRadius: 16, borderWidth: 1, padding: 13 },
-  infoBannerText: { fontSize: 13, fontWeight: '700', lineHeight: 19 },
+  infoBannerText: { fontFamily: FontFamilies.sansMedium, fontSize: 13, lineHeight: 19 },
   paidHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconCircle: {
     width: 42,
@@ -576,16 +591,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  paidTitle: { fontSize: 16, fontWeight: '800' },
-  paidSub: { fontSize: 12, marginTop: 2 },
+  paidTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  paidSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   paidMeta: { borderRadius: 16, padding: 14, gap: 4 },
-  paidRule: { fontSize: 12, lineHeight: 18 },
+  paidRule: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
   actionStack: { gap: 10 },
   alertPanel: { borderRadius: 16, padding: 14, gap: 4 },
-  alertTitle: { fontSize: 14, fontWeight: '800' },
-  alertBody: { fontSize: 12, lineHeight: 18 },
-  hintBody: { fontSize: 13, lineHeight: 20 },
-  sectionHeading: { fontSize: 15, fontWeight: '800' },
+  alertTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  alertBody: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  hintBody: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 20 },
+  sectionHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
   txRow: {
     borderRadius: 14,
     padding: 12,
@@ -593,8 +618,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  txOrder: { fontSize: 12, fontWeight: '700', fontFamily: 'monospace' },
-  txSub: { fontSize: 11, marginTop: 2 },
+  txOrder: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  txSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 11,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   webViewSafe: { flex: 1 },
   webViewHeader: {
     flexDirection: 'row',
@@ -604,11 +638,15 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  webViewTitle: { fontSize: 15, fontWeight: '800' },
-  webViewSubtitle: { fontSize: 11, fontFamily: 'monospace' },
+  webViewTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  webViewSubtitle: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   webViewActionBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  webViewActionText: { fontSize: 12, fontWeight: '700' },
+  webViewActionText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   webViewCloseBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
-  webViewCloseText: { fontSize: 12, fontWeight: '800' },
+  webViewCloseText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   webViewLoading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 });

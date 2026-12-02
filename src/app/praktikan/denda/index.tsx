@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyState, ErrorState, PrimaryButton } from '@/components/screen-kit';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useMyFines, useMyPaymentTransactions } from '@/hooks/use-payments';
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  tabPillText: { fontSize: 12, fontWeight: '800' },
+  tabPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   content: { padding: 14, paddingBottom: 32, gap: 14 },
   summaryRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
   summaryCard: {
@@ -400,8 +401,12 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 4,
   },
-  summaryLabel: { fontSize: 12, fontWeight: '700' },
-  summaryAmount: { fontSize: 21, fontWeight: '800' },
+  summaryLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  summaryAmount: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 23,
+    fontVariant: ['tabular-nums'],
+  },
   listStack: { gap: 12 },
   card: {
     borderRadius: 22,
@@ -417,10 +422,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  lateText: { fontSize: 12, fontWeight: '700' },
-  cardTitle: { fontSize: 16, fontWeight: '800' },
-  cardSubtitle: { fontSize: 12, marginTop: 2 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  lateText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  cardSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 12, marginTop: 2 },
   metaBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -431,11 +440,29 @@ const styles = StyleSheet.create({
   },
   flex1: { flex: 1 },
   amountRight: { alignItems: 'flex-end' },
-  metaLabel: { fontSize: 11, fontWeight: '600' },
-  metaValue: { fontSize: 13, fontWeight: '700', marginTop: 2 },
-  amountValue: { fontSize: 16, fontWeight: '800', marginTop: 2 },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 13,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  amountValue: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 17,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   txBox: { borderRadius: 14, padding: 12, gap: 4 },
-  txLine: { fontSize: 12, fontWeight: '600' },
-  txMono: { fontSize: 11, fontFamily: 'monospace' },
+  txLine: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  txMono: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   pressed: { opacity: 0.85 },
 });

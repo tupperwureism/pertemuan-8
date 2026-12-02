@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PrimaryButton } from '@/components/screen-kit';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import {
   createEmptyCsvRow,
@@ -235,13 +236,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  summaryText: { fontSize: 12, fontWeight: '700' },
+  summaryText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   addRowButton: {
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  addRowText: { fontSize: 12, fontWeight: '800' },
+  addRowText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   scrollArea: { maxHeight: 380 },
   scrollContent: { gap: 10, paddingBottom: 4 },
   rowCard: {
@@ -257,23 +262,28 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  rowTitle: { fontSize: 12, fontWeight: '800' },
+  rowTitle: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   decisionGroup: { flexDirection: 'row', gap: 6 },
   decisionPill: {
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  decisionText: { fontSize: 11, fontWeight: '800' },
+  decisionText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
   fieldsGrid: { gap: 8 },
   fieldItem: { gap: 4 },
-  fieldLabel: { fontSize: 11, fontWeight: '600' },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
   input: {
+    fontFamily: FontFamilies.sansRegular,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 11,
     paddingVertical: 8,
     fontSize: 13,
   },
-  fieldError: { fontSize: 11, fontWeight: '600' },
+  fieldError: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
 });

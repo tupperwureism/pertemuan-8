@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 
 /**
@@ -105,6 +106,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badge: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   wordmarkWrap: { gap: 1 },
-  wordmark: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
-  subtitle: { fontSize: 11, fontWeight: '600' },
+  wordmark: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17, letterSpacing: -0.2 },
+  subtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 11 },
 });

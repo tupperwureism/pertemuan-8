@@ -2,6 +2,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 
 import { LabActivityCard } from '@/components/map/lab-activity-card';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useLabActivity } from '@/hooks/use-lab-activity';
 import { getErrorMessage } from '@/services/authService';
@@ -134,20 +135,24 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 13 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   headerText: { flex: 1, gap: 2 },
-  name: { fontSize: 18, fontWeight: '800' },
-  building: { fontSize: 13, fontWeight: '600' },
+  name: { fontFamily: FontFamilies.serifSemiBold, fontSize: 19 },
+  building: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   close: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999 },
-  closeText: { fontSize: 11, fontWeight: '800' },
-  description: { fontSize: 13, lineHeight: 19 },
+  closeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  description: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   metrics: { flexDirection: 'row', gap: 8 },
   metric: { flex: 1, borderRadius: 14, padding: 11, gap: 2 },
-  metricLabel: { fontSize: 11, fontWeight: '600' },
-  metricValue: { fontSize: 14, fontWeight: '800' },
+  metricLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  metricValue: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 10 },
-  loadingText: { fontSize: 12, fontWeight: '600' },
+  loadingText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   activityError: { padding: 12, borderRadius: 14, gap: 6 },
-  activityErrorText: { fontSize: 12, lineHeight: 17 },
-  retryText: { fontSize: 12, fontWeight: '800', textDecorationLine: 'underline' },
+  activityErrorText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
+  retryText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12, textDecorationLine: 'underline' },
   activities: { gap: 12 },
-  scopeNote: { fontSize: 11, textAlign: 'center' },
+  scopeNote: { fontFamily: FontFamilies.sansRegular, fontSize: 11, textAlign: 'center' },
 });

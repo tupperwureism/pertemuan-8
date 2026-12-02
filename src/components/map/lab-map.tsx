@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { buildLeafletHtml } from '@/components/map/lab-map-html';
 import { PlatformWebView, type PlatformWebViewHandle } from '@/components/platform-webview';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { DeviceFix } from '@/services/locationService';
 import type { LabDoc } from '@/types/firebase';
@@ -168,8 +169,19 @@ const styles = StyleSheet.create({
     gap: 7,
     elevation: 4,
   },
-  errorTitle: { color: '#991B1B', fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  errorText: { color: '#7F1D1D', fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  errorTitle: {
+    color: '#991B1B',
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 17,
+    textAlign: 'center',
+  },
+  errorText: {
+    color: '#7F1D1D',
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: 'center',
+  },
   retryButton: {
     marginTop: 5,
     borderRadius: 10,
@@ -177,5 +189,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 9,
   },
-  retryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  retryText: { color: '#FFFFFF', fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
 });

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useSessions, useUserProfiles, useVisibleClasses } from '@/hooks/use-firestore-data';
@@ -283,7 +284,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
-  filterPillText: { fontSize: 12, fontWeight: '700' },
+  filterPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   content: { padding: 14, paddingBottom: 32, gap: 14 },
   list: { gap: 12 },
   card: { borderRadius: 22, borderWidth: 1, padding: 18, gap: 10 },
@@ -295,13 +296,17 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   flex1: { flex: 1, minWidth: 160, gap: 2 },
-  studentName: { fontSize: 16, fontWeight: '800' },
-  studentNim: { fontSize: 12, fontWeight: '600' },
+  studentName: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  studentNim: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  badgeText: { fontSize: 11, fontWeight: '800' },
-  sessionMeta: { fontSize: 13, fontWeight: '700' },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  sessionMeta: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   reasonBox: { borderRadius: 14, padding: 12 },
-  reasonText: { fontSize: 13, lineHeight: 19 },
+  reasonText: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -309,6 +314,10 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  timeText: { fontSize: 11, fontWeight: '600' },
+  timeText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
   pressed: { opacity: 0.85 },
 });

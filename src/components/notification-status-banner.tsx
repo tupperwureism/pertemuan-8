@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { PushRegistrationStatus } from '@/hooks/use-push-registration';
 
@@ -82,9 +83,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   copy: { flex: 1, gap: 2 },
-  title: { fontSize: 13, fontWeight: '800' },
-  message: { fontSize: 12, lineHeight: 17 },
+  title: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
+  message: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   actions: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   action: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8 },
-  actionText: { fontSize: 11, fontWeight: '800' },
+  actionText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
 });

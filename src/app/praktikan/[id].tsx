@@ -16,6 +16,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { DUMMY_SESSIONS } from '@/data/dummyData';
@@ -513,14 +514,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
-  statusText: { fontSize: 11, fontWeight: '800' },
-  studentMeta: { fontSize: 12, fontWeight: '600' },
-  courseTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  statusText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  studentMeta: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  courseTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 22, letterSpacing: -0.3 },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   metaTile: { flex: 1, minWidth: 140, borderRadius: 16, padding: 12, gap: 3 },
   metaTileWide: { flexBasis: '100%' },
-  metaLabel: { fontSize: 11, fontWeight: '700' },
-  metaValue: { fontSize: 14, fontWeight: '700' },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
+    fontSize: 14,
+    fontVariant: ['tabular-nums'],
+  },
   resultTop: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   iconCircle: {
     width: 42,
@@ -529,10 +534,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardHeading: { fontSize: 16, fontWeight: '800' },
-  bodyText: { fontSize: 13, lineHeight: 20 },
+  cardHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  bodyText: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 20 },
   reasonPanel: { borderRadius: 16, padding: 14, gap: 4 },
-  reasonText: { fontSize: 14, lineHeight: 21 },
+  reasonText: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
   bottomRow: { flexDirection: 'row', gap: 10 },
   quickLink: {
     flex: 1,
@@ -545,5 +550,5 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
   },
-  quickLinkText: { fontSize: 13, fontWeight: '700' },
+  quickLinkText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
 });

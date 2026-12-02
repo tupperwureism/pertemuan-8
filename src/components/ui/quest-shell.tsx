@@ -14,7 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ConfirmSheet } from '@/components/screen-kit';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { MonolineIcon, type MonolineIconName } from '@/components/ui/monoline-icons';
-import { MaxContentWidth } from '@/constants/theme';
+import { FontFamilies, MaxContentWidth } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { removePushToken } from '@/services/pushTokenService';
@@ -181,7 +181,9 @@ export function QuestShell({
   const [loggingOut, setLoggingOut] = useState(false);
 
   const activeRole: UserRole = roleOverride ?? authRole ?? 'praktikan';
-  const displayName = userNameOverride ?? profile?.nama ?? getRoleLabel(activeRole);
+  const displayName =
+    (userNameOverride ?? profile?.nama ?? '').replace(/\s+/g, ' ').trim() ||
+    getRoleLabel(activeRole);
   const navItems = getNavItemsForRole(activeRole);
 
   const isDesktop = width >= 1024;
@@ -555,7 +557,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 13, fontWeight: '800' },
+  avatarText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 13 },
   mainRegion: {
     flex: 1,
     minWidth: 0,
@@ -592,10 +594,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
   },
-  backText: { fontSize: 13, fontWeight: '700' },
+  backText: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   titleBlock: { flexShrink: 1, minWidth: 0, gap: 1 },
-  headerTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  headerSubtitle: { fontSize: 12, fontWeight: '500' },
+  headerTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 19, letterSpacing: -0.2 },
+  headerSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 12 },
   searchPill: {
     flex: 1,
     minWidth: 200,
@@ -619,8 +621,8 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    fontFamily: FontFamilies.sansRegular,
     fontSize: 13,
-    fontWeight: '500',
     paddingVertical: 6,
   },
   topControlsDesktop: {
@@ -640,7 +642,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 6,
   },
-  roleChipText: { fontSize: 12, fontWeight: '800' },
+  roleChipText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   themePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -697,10 +699,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bottomNavLabel: {
+    fontFamily: FontFamilies.sansMedium,
     fontSize: 11,
-    fontWeight: '600',
   },
   bottomNavLabelActive: {
-    fontWeight: '800',
+    fontFamily: FontFamilies.sansSemiBold,
   },
 });

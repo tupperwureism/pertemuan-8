@@ -79,7 +79,7 @@ export default function AslabDashboardScreen() {
 
   return (
     <AslabWorkspace
-      userName={profile?.nama ?? 'Aslab'}
+      userName={profile?.nama?.replace(/\s+/g, ' ').trim() || 'Aslab'}
       userCode={profile?.nomorInduk || 'ASLAB'}
       labs={labs ?? []}
       members={members ?? []}

@@ -18,9 +18,9 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { MonolineIcon, type MonolineIconName } from '@/components/ui/monoline-icons';
 import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
-import { QuestPalettes } from '@/constants/theme';
+import { FontFamilies, QuestPalettes } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 
 export const colors = {
@@ -193,8 +193,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   const { palette } = useThemeMode();
-  const resolvedName =
-    icon === '✓' ? 'check' : icon === '?' ? 'alert' : 'inbox';
+  const resolvedName: MonolineIconName =
+    icon === '✓' || icon === 'check'
+      ? 'check'
+      : icon === '?' || icon === 'alert'
+        ? 'alert'
+        : 'inbox';
   return (
     <View
       style={[
@@ -409,19 +413,20 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  headerBackText: { fontSize: 12, fontWeight: '700' },
-  headerTitle: { flex: 1, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  headerBackText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  headerTitle: { flex: 1, fontFamily: FontFamilies.serifSemiBold, fontSize: 17, textAlign: 'center' },
   headerRight: { minWidth: 64, alignItems: 'flex-end' },
   fieldGroup: { gap: 6 },
-  fieldLabel: { fontSize: 13, fontWeight: '700' },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   textInput: {
+    fontFamily: FontFamilies.sansRegular,
     borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
   },
-  fieldError: { fontSize: 12, fontWeight: '600' },
+  fieldError: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   button: {
     minHeight: 48,
     borderRadius: 999,
@@ -432,7 +437,7 @@ const styles = StyleSheet.create({
   },
   buttonPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   buttonDisabled: { opacity: 0.55 },
-  buttonText: { fontSize: 14, fontWeight: '800' },
+  buttonText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -442,7 +447,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  errorText: { flex: 1, fontSize: 12, fontWeight: '600', lineHeight: 18 },
+  errorText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 12, lineHeight: 18 },
   centerCard: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -462,8 +467,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stateTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
-  stateSubtitle: { fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  stateTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18, textAlign: 'center' },
+  stateSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 13, textAlign: 'center', lineHeight: 20 },
   stateActionWrap: { marginTop: 6, width: '100%', maxWidth: 260 },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   overlayDialog: { justifyContent: 'center', alignItems: 'center', padding: 20 },
@@ -503,14 +508,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  sheetTitle: { fontSize: 18, fontWeight: '800', flex: 1 },
-  sheetMessage: { fontSize: 14, lineHeight: 21 },
+  sheetTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 19, flex: 1 },
+  sheetMessage: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
   closePill: {
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  closePillText: { fontSize: 12, fontWeight: '700' },
+  closePillText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   sheetActions: { flexDirection: 'row', gap: 12 },
   flex1: { flex: 1 },
 });

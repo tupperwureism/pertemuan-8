@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorBanner, FormField, FormSheet, PrimaryButton } from '@/components/screen-kit';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { formatSessionTime, parseDateTime, toDateInput, toTimeInput } from '@/lib/format';
@@ -383,10 +384,15 @@ function RescheduleIzinForm({
 const styles = StyleSheet.create({
   formScroll: { gap: 14, paddingBottom: 8 },
   currentBox: { borderRadius: 16, padding: 14, gap: 4 },
-  currentTitle: { fontSize: 15, fontWeight: '800' },
-  currentMeta: { fontSize: 12, lineHeight: 18 },
+  currentTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  currentMeta: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
   section: { gap: 8 },
-  sectionLabel: { fontSize: 13, fontWeight: '700' },
+  sectionLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     borderRadius: 999,
@@ -394,7 +400,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  chipText: { fontSize: 12, fontWeight: '700' },
+  chipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   rowTwo: { flexDirection: 'row', gap: 10 },
   flex1: { flex: 1 },
   conflictBox: {
@@ -404,7 +410,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   conflictHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  conflictTitle: { fontSize: 12, fontWeight: '800' },
-  conflictBody: { fontSize: 12, lineHeight: 17 },
+  conflictTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  conflictBody: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
   actionsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
 });

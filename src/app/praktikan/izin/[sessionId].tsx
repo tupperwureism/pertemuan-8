@@ -15,6 +15,7 @@ import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit'
 import SentimentResultCard from '@/components/SentimentResultCard';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { DUMMY_SESSIONS } from '@/data/dummyData';
@@ -445,15 +446,20 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
-  pillText: { fontSize: 11, fontWeight: '800' },
-  sessionTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.2 },
-  cardHeading: { fontSize: 16, fontWeight: '800' },
-  metaSub: { fontSize: 13, lineHeight: 19 },
-  charCount: { fontSize: 12, fontWeight: '700' },
+  pillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  sessionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 21, letterSpacing: -0.2 },
+  cardHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  metaSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 19 },
+  charCount: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
   reasonBox: { borderRadius: 16, padding: 14 },
-  reasonText: { fontSize: 14, lineHeight: 21 },
-  hintText: { fontSize: 12, lineHeight: 18 },
+  reasonText: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
+  hintText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
   textArea: {
+    fontFamily: FontFamilies.sansRegular,
     minHeight: 120,
     borderRadius: 16,
     borderWidth: 1,

@@ -67,6 +67,15 @@ export function buildLeafletHtml(): string {
           return typeof value === 'number' && Number.isFinite(value);
         }
 
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          reportLoadError('Tidak ada koneksi internet. Peta tidak dapat dimuat.');
+          return;
+        }
+
+        window.addEventListener('offline', function () {
+          reportLoadError('Koneksi internet terputus. Peta tidak dapat dimuat.');
+        });
+
         if (!window.L) {
           reportLoadError('Leaflet gagal dimuat. Periksa koneksi internet.');
           return;

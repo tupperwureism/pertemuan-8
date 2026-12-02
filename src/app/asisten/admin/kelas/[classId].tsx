@@ -15,6 +15,7 @@ import {
   PrimaryButton,
   ScreenHeader,
 } from '@/components/screen-kit';
+import { useAuth } from '@/context/AuthContext';
 import {
   useClassMembers,
   useLabs,
@@ -44,6 +45,7 @@ const EMPTY_SESSION_FORM = {
 
 /** Detail kelas untuk Asprak: peserta bersifat baca-saja, pengelolaan fokus pada sesi praktikum. */
 export default function AdminClassDetailScreen() {
+  const { uid } = useAuth();
   const params = useLocalSearchParams<{ classId: string }>();
   const classId = Array.isArray(params.classId) ? params.classId[0] : params.classId;
 
@@ -58,17 +60,16 @@ export default function AdminClassDetailScreen() {
     () => (allSessions ?? []).filter((s) => s.classId === classId),
     [allSessions, classId],
   );
-  const classLab = useMemo(
-    () => (labs ?? []).find((lab) => lab.classId === classId) ?? null,
+  const classLabs = useMemo(
+    () => (labs ?? []).filter((lab) => lab.classId === classId),
     [labs, classId],
   );
-  const sortedLabs = useMemo(() => {
-    const list = labs ?? [];
-    if (!classId) return list;
-    return [...list].sort(
-      (a, b) => Number(b.classId === classId) - Number(a.classId === classId),
-    );
-  }, [labs, classId]);
+  const allowedLabs = useMemo(() => {
+    if (classLabs.length > 0) return classLabs;
+    if (!uid) return [];
+    return (labs ?? []).filter((lab) => lab.asprakIds?.includes(uid));
+  }, [classLabs, labs, uid]);
+  const classLab = classLabs[0] ?? allowedLabs[0] ?? null;
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busy, setBusy] = useState(false);
@@ -144,14 +145,13 @@ export default function AdminClassDetailScreen() {
   };
 
   const saveSession = (editing: SessionDoc | null) => {
-    const availableLabs = labs ?? [];
-    const hasLabs = availableLabs.length > 0;
+    const hasLabs = allowedLabs.length > 0;
     const selectedLab = sessionForm.labId
-      ? availableLabs.find((lab) => lab.id === sessionForm.labId) ?? null
+      ? allowedLabs.find((lab) => lab.id === sessionForm.labId) ?? null
       : null;
 
     if (sessionForm.labId && !selectedLab) {
-      setDialogError('Laboratorium yang dipilih tidak ditemukan. Pilih ulang laboratorium.');
+      setDialogError('Laboratorium yang dipilih bukan milik kelas ini. Pilih laboratorium kelas Anda.');
       return;
     }
     if (hasLabs && !editing && !selectedLab) {
@@ -189,13 +189,12 @@ export default function AdminClassDetailScreen() {
   };
 
   const sessionDialog = dialog?.type === 'session' ? dialog : null;
-  const availableLabs = labs ?? [];
-  const hasLabs = availableLabs.length > 0;
+  const hasLabs = allowedLabs.length > 0;
   const editingLegacySession = Boolean(sessionDialog?.session && !sessionDialog.session.labId);
   const missingSavedLab = Boolean(
     sessionDialog?.session?.labId &&
       !labsLoading &&
-      !availableLabs.some((lab) => lab.id === sessionForm.labId),
+      !allowedLabs.some((lab) => lab.id === sessionForm.labId),
   );
   const showManualRuangan = !hasLabs || (editingLegacySession && sessionForm.labId === null);
 
@@ -328,7 +327,7 @@ export default function AdminClassDetailScreen() {
               <Text style={styles.muted}>Memuat daftar laboratorium...</Text>
             ) : hasLabs ? (
               <View style={styles.labChipsWrap}>
-                {sortedLabs.map((lab) => {
+                {allowedLabs.map((lab) => {
                   const selected = sessionForm.labId === lab.id;
                   const isClassLab = lab.classId === cls.id;
                   return (
@@ -379,7 +378,7 @@ export default function AdminClassDetailScreen() {
 
             {missingSavedLab ? (
               <Text style={styles.labWarningText}>
-                Laboratorium sesi ini sebelumnya sudah dihapus. Pilih ulang laboratorium di atas.
+                Laboratorium sesi ini sudah dihapus atau bukan milik kelas ini. Pilih laboratorium kelas Anda di atas.
               </Text>
             ) : null}
           </View>

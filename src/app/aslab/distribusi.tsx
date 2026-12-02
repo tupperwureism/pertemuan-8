@@ -129,6 +129,11 @@ export default function AslabDistributionScreen() {
     [members, activeLabId, targetRole],
   );
 
+  const currentLabMemberUids = useMemo(
+    () => new Set(currentLabMembers.map((m) => m.uid)),
+    [currentLabMembers],
+  );
+
   const clearFeedback = () => {
     setErrorMsg('');
     setNoticeMsg('');
@@ -366,23 +371,28 @@ export default function AslabDistributionScreen() {
               <Text style={styles.helperNote}>Belum ada akun terdaftar dengan role {roleLabel}.</Text>
             ) : (
               <View style={styles.quickList}>
-                {candidateUsers.map((u) => (
-                  <Pressable
-                    key={u.uid}
-                    accessibilityRole="button"
-                    disabled={saving}
-                    onPress={() => void handleSingleAssign(u.email)}
-                    style={styles.quickUserRow}
-                  >
-                    <View style={styles.flex1}>
-                      <Text style={styles.quickUserName}>{u.nama}</Text>
-                      <Text style={styles.quickUserSub}>
-                        {u.nomorInduk || '-'} · {u.email}
+                {candidateUsers.map((u) => {
+                  const alreadyInLab = currentLabMemberUids.has(u.uid);
+                  return (
+                    <Pressable
+                      key={u.uid}
+                      accessibilityRole="button"
+                      disabled={saving || alreadyInLab}
+                      onPress={() => void handleSingleAssign(u.email)}
+                      style={[styles.quickUserRow, alreadyInLab && styles.quickUserDisabled]}
+                    >
+                      <View style={styles.flex1}>
+                        <Text style={styles.quickUserName}>{u.nama}</Text>
+                        <Text style={styles.quickUserSub}>
+                          {u.nomorInduk || '-'} · {u.email}
+                        </Text>
+                      </View>
+                      <Text style={alreadyInLab ? styles.quickAddedText : styles.quickAddText}>
+                        {alreadyInLab ? 'Sudah di lab' : '+ Tambah'}
                       </Text>
-                    </View>
-                    <Text style={styles.quickAddText}>+ Tambah</Text>
-                  </Pressable>
-                ))}
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -503,7 +513,7 @@ export default function AslabDistributionScreen() {
                   <View style={styles.flex1}>
                     <Text style={styles.quickUserName}>{m.nama}</Text>
                     <Text style={styles.quickUserSub}>
-                      {m.role.toUpperCase()} · {m.nomorInduk} · {m.email}
+                      {m.role === 'asisten' ? 'ASPRAK' : m.role.toUpperCase()} · {m.nomorInduk} · {m.email}
                     </Text>
                   </View>
                   <Text style={styles.quickAddText}>{selected ? '✓ Dipilih' : 'Pilih'}</Text>
@@ -700,9 +710,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   quickUserSelected: { backgroundColor: '#EDE9FE', borderColor: colors.asisten },
+  quickUserDisabled: { opacity: 0.65 },
   quickUserName: { fontSize: 13, fontWeight: '700', color: colors.text },
   quickUserSub: { fontSize: 11, color: colors.textMuted },
   quickAddText: { fontSize: 12, fontWeight: '800', color: colors.asisten },
+  quickAddedText: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
   csvInput: {
     minHeight: 100,
     maxHeight: 170,

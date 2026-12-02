@@ -28,6 +28,7 @@ import {
   type SentimentAnalysisResult,
   type SentimentLabel,
 } from './aiService';
+import { classifyPermissionCategory } from '@/ai/permission-category';
 import { firestore, requireUid, subscribePerClassQuery, toError, withId } from './firebase';
 import { notifyPermissionDecided } from './notificationService';
 
@@ -59,7 +60,14 @@ const permissionRef = (id: string) => doc(firestore(), COLLECTIONS.permissions, 
 const sessionRef = (sessionId: string) => doc(firestore(), COLLECTIONS.sessions, sessionId);
 
 function toPermission(snap: { id: string; data(): unknown }): PermissionDocWithMeta {
-  return { ...(snap.data() as Omit<PermissionDocWithMeta, 'id'>), id: snap.id };
+  const data = snap.data() as Omit<PermissionDocWithMeta, 'id'>;
+  const fallbackCategory = classifyPermissionCategory(data.alasan);
+  return {
+    ...data,
+    id: snap.id,
+    permissionCategory: data.permissionCategory ?? fallbackCategory.category,
+    categoryMethod: data.categoryMethod ?? fallbackCategory.method,
+  };
 }
 
 function sortByCreatedDesc(items: PermissionDocWithMeta[]): PermissionDocWithMeta[] {
@@ -183,6 +191,7 @@ export async function submitPermission(
 
   const id = permissionId(cleanSessionId, uid);
   const ref = permissionRef(id);
+  const categoryResult = classifyPermissionCategory(cleanedReason);
 
   // Tahap 1: Simpan dokumen izin dengan status PENDING & aiStatus PENDING (sesuai firestore.rules baris 218-236)
   await setDoc(ref, {
@@ -193,6 +202,8 @@ export async function submitPermission(
     aiStatus: 'PENDING',
     aiLabel: null,
     aiConfidence: null,
+    permissionCategory: categoryResult.category,
+    categoryMethod: categoryResult.method,
     status: 'PENDING',
     reviewedBy: null,
     reviewedAt: null,

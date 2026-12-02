@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { useAuth } from '@/context/AuthContext';
 import { DUMMY_SESSIONS } from '@/data/dummyData';
 import {
@@ -476,6 +477,7 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
               <Text style={styles.permissionReasonText}>“{permission.alasan}”</Text>
 
               <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+              <PermissionCategoryCard category={permission.permissionCategory} />
 
               <Pressable
                 accessibilityRole="button"

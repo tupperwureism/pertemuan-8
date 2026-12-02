@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { useAuth } from '@/context/AuthContext';
 import { getClassById } from '@/services/attendanceService';
 import { getErrorMessage } from '@/services/authService';
@@ -222,6 +223,7 @@ export default function PraktikanPermissionListScreen() {
                   </View>
 
                   <SentimentResultCard result={toSentimentResultFromDoc(item)} />
+                  <PermissionCategoryCard category={item.permissionCategory} />
 
                   {item.status === 'PENDING' && !toSentimentResultFromDoc(item) ? (
                     <Text style={styles.aiHintText}>

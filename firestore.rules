@@ -304,9 +304,15 @@ service cloud.firestore {
     function validAiFields(data) {
       return data.aiStatus in ['PENDING', 'SUCCEEDED', 'FAILED']
         && (data.get('aiLabel', null) == null
-            || (data.aiLabel is string && data.aiLabel.size() <= 100))
+            || data.aiLabel in ['positif', 'netral', 'negatif'])
         && (data.get('aiConfidence', null) == null
             || ((data.aiConfidence is number) && data.aiConfidence >= 0 && data.aiConfidence <= 1));
+    }
+
+    function validPermissionCategory(data) {
+      return (!('permissionCategory' in data) && !('categoryMethod' in data))
+        || (data.permissionCategory in ['SAKIT', 'KELUARGA', 'AKADEMIK', 'TRANSPORTASI', 'LAINNYA']
+            && data.categoryMethod == 'rule-based');
     }
 
     match /permissions/{permissionId} {
@@ -317,7 +323,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(
              ['sessionId', 'classId', 'praktikanUid', 'alasan', 'aiStatus', 'aiLabel',
-              'aiConfidence', 'status', 'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'])
+              'aiConfidence', 'permissionCategory', 'categoryMethod', 'status',
+              'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasAll(
              ['sessionId', 'classId', 'praktikanUid', 'alasan', 'aiStatus', 'status',
               'createdAt', 'updatedAt'])
@@ -327,6 +334,7 @@ service cloud.firestore {
         && request.resource.data.status == 'PENDING'
         && request.resource.data.aiStatus == 'PENDING'
         && validAiFields(request.resource.data)
+        && validPermissionCategory(request.resource.data)
         && (!('reviewedBy' in request.resource.data) || request.resource.data.reviewedBy == null)
         && (!('reviewedAt' in request.resource.data) || request.resource.data.reviewedAt == null)
         && request.resource.data.createdAt == request.time

@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
+import { classifyPermissionCategory } from '@/ai/permission-category';
 import { useAuth } from '@/context/AuthContext';
 import { DUMMY_SESSIONS } from '@/data/dummyData';
 import {
@@ -343,6 +345,7 @@ function PraktikanPermissionFormContent({ sessionId }: { sessionId: string }) {
               <SentimentResultCard
                 result={aiResult ?? toSentimentResultFromDoc(existingPermission)}
               />
+              <PermissionCategoryCard category={existingPermission.permissionCategory} />
 
               {existingPermission.status === 'PENDING' &&
               !aiResult &&
@@ -421,6 +424,13 @@ function PraktikanPermissionFormContent({ sessionId }: { sessionId: string }) {
               </Pressable>
 
               <SentimentResultCard result={aiResult} />
+              <PermissionCategoryCard
+                category={
+                  alasan.trim().length >= 3
+                    ? classifyPermissionCategory(alasan).category
+                    : null
+                }
+              />
 
               <Pressable
                 style={[

@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { useAuth } from '@/context/AuthContext';
 import { subscribeClassById } from '@/services/attendanceService';
 import { getErrorMessage } from '@/services/authService';
@@ -316,6 +317,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
         </View>
 
         <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+        <PermissionCategoryCard category={permission.permissionCategory} />
 
         {isPending ? (
           <View style={styles.decisionCard}>

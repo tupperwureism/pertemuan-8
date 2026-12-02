@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "pertemuan-8-projek",
+    "name": "Presensi Praktikum",
     "slug": "pertemuan-8-projek",
     "owner": "ppk-pertemuan-8",
     "version": "1.0.0",
@@ -14,7 +14,7 @@
     "android": {
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F4F1E8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -23,7 +23,7 @@
       "package": "com.ppkpertemuan8.pertemuan8projek"
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -31,9 +31,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#F4F1E8",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 96
         }
       ],
       "@react-native-firebase/app",
@@ -48,7 +48,7 @@
       [
         "expo-notifications",
         {
-          "color": "#2D5BDB",
+          "color": "#18181B",
           "defaultChannel": "default"
         }
       ]

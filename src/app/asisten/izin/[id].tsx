@@ -1,20 +1,19 @@
 import { getDoc } from '@react-native-firebase/firestore';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import {
+  ConfirmSheet,
+  EmptyState,
+  ErrorBanner,
+  PrimaryButton,
+} from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { DetailSkeleton } from '@/components/ui/skeleton-preview';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { subscribeClassById } from '@/services/attendanceService';
 import { getErrorMessage } from '@/services/authService';
 import { userRef } from '@/services/firebase';
@@ -34,15 +33,6 @@ import type {
   UserDoc,
 } from '@/types/firebase';
 
-const STATUS_DISPLAY: Record<
-  PermissionStatus,
-  { label: string; background: string; color: string }
-> = {
-  PENDING: { label: 'Menunggu pemeriksaan', background: '#FEF3C7', color: '#92400E' },
-  APPROVED: { label: 'Diterima', background: '#DCFCE7', color: '#166534' },
-  REJECTED: { label: 'Ditolak', background: '#FEE2E2', color: '#991B1B' },
-};
-
 function formatTime(ts: FirestoreTimestamp | null | undefined): string {
   if (!ts) return '-';
   return `${new Intl.DateTimeFormat('id-ID', {
@@ -56,15 +46,9 @@ function formatTime(ts: FirestoreTimestamp | null | undefined): string {
 }
 
 function getSentimentSummaryText(perm: PermissionDocWithMeta): string {
-  if (perm.aiLabel) {
-    return `Sentimen ${perm.aiLabel}`;
-  }
-  if (perm.aiRaw?.status === 'unknown_vocabulary') {
-    return 'Teks belum dapat dikenali model';
-  }
-  if (perm.aiRaw?.status === 'empty_input') {
-    return 'Alasan masih kosong';
-  }
+  if (perm.aiLabel) return `Sentimen ${perm.aiLabel}`;
+  if (perm.aiRaw?.status === 'unknown_vocabulary') return 'Teks belum dapat dikenali model';
+  if (perm.aiRaw?.status === 'empty_input') return 'Alasan masih kosong';
   return 'Analisis tidak tersedia';
 }
 
@@ -76,6 +60,7 @@ export default function AsistenPermissionDetailScreen() {
 
 function AsistenPermissionDetailContent({ permissionId }: { permissionId: string }) {
   const { uid, role, status: authStatus } = useAuth();
+  const { palette } = useThemeMode();
 
   const [permission, setPermission] = useState<PermissionDocWithMeta | null>(null);
   const [student, setStudent] = useState<UserDoc | null>(null);
@@ -91,12 +76,11 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
   >(null);
 
   const canSubscribe = Boolean(permissionId && uid && role === 'asisten');
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace('/asisten/izin' as Href);
 
   useEffect(() => {
-    if (!canSubscribe) {
-      return;
-    }
-
+    if (!canSubscribe) return;
     return subscribePermissionById(
       permissionId,
       (nextPerm) => {
@@ -133,9 +117,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
     void getDoc(userRef(praktikanUid))
       .then((snap) => {
         if (cancelled) return;
-        if (snap.exists()) {
-          setStudent(toUserDoc(snap.id, snap.data() as Record<string, unknown>));
-        }
+        if (snap.exists()) setStudent(toUserDoc(snap.id, snap.data() as Record<string, unknown>));
       })
       .catch(() => undefined);
 
@@ -152,9 +134,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
     void getDoc(userRef(reviewerUid))
       .then((snap) => {
         if (cancelled) return;
-        if (snap.exists()) {
-          setReviewer(toUserDoc(snap.id, snap.data() as Record<string, unknown>));
-        }
+        if (snap.exists()) setReviewer(toUserDoc(snap.id, snap.data() as Record<string, unknown>));
       })
       .catch(() => undefined);
 
@@ -165,7 +145,6 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
 
   const handleConfirmDecision = async () => {
     if (!permission || !pendingDecision) return;
-
     setSubmitting(true);
     setErrorMessage(null);
     try {
@@ -186,171 +165,143 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
     }
   };
 
+  const statusTone: Record<PermissionStatus, { label: string; bg: string; ink: string }> = {
+    PENDING: { label: 'Menunggu pemeriksaan', bg: palette.warningBg, ink: palette.warningInk },
+    APPROVED: { label: 'Diterima', bg: palette.successBg, ink: palette.successInk },
+    REJECTED: { label: 'Ditolak', bg: palette.dangerBg, ink: palette.dangerInk },
+  };
+
   if (authStatus === 'loading' || (canSubscribe && loading)) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#2563EB" />
-          <Text style={styles.loadingText}>Memuat detail pengajuan izin...</Text>
-        </View>
-      </SafeAreaView>
+      <QuestShell activeNav="izin-review" title="Pemeriksaan Izin" onBack={goBack} roleOverride="asisten">
+        <DetailSkeleton label="Memuat detail pengajuan izin..." />
+      </QuestShell>
     );
   }
 
   if (!uid || role !== 'asisten') {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>Akses Dibatasi</Text>
-          <Text style={styles.emptyText}>
-            Hanya Asprak yang dapat memeriksa dan memberikan keputusan izin.
-          </Text>
-          <Pressable
-            style={styles.primaryButton}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}>
-            <Text style={styles.primaryButtonText}>Kembali</Text>
-          </Pressable>
+      <QuestShell activeNav="izin-review" title="Pemeriksaan Izin" onBack={goBack} roleOverride="asisten">
+        <View style={styles.centerWrap}>
+          <EmptyState
+            icon="alert"
+            title="Akses Dibatasi"
+            subtitle="Hanya Asprak yang dapat memeriksa dan memberikan keputusan izin."
+            action={<PrimaryButton label="Kembali" onPress={goBack} />}
+          />
         </View>
-      </SafeAreaView>
+      </QuestShell>
     );
   }
 
   if (!permission) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>Pengajuan Izin Tidak Ditemukan</Text>
-          <Text style={styles.emptyText}>
-            Dokumen izin dengan ID &ldquo;{permissionId}&rdquo; tidak ditemukan di Firestore.
-          </Text>
-          <Pressable
-            style={styles.primaryButton}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}>
-            <Text style={styles.primaryButtonText}>Kembali</Text>
-          </Pressable>
+      <QuestShell activeNav="izin-review" title="Pemeriksaan Izin" onBack={goBack} roleOverride="asisten">
+        <View style={styles.centerWrap}>
+          <EmptyState
+            icon="?"
+            title="Pengajuan Izin Tidak Ditemukan"
+            subtitle={`Dokumen izin "${permissionId}" tidak ditemukan di Firestore.`}
+            action={<PrimaryButton label="Kembali" onPress={goBack} />}
+          />
         </View>
-      </SafeAreaView>
+      </QuestShell>
     );
   }
 
-  const statusMeta = STATUS_DISPLAY[permission.status];
+  const statusMeta = statusTone[permission.status];
   const isPending = permission.status === 'PENDING';
-  const courseName = classDoc
-    ? `${classDoc.mataPraktikum} (${classDoc.kodeKelas})`
-    : permission.classId;
+  const courseName = classDoc ? `${classDoc.mataPraktikum} (${classDoc.kodeKelas})` : permission.classId;
   const sessionTitle = session?.judul ?? permission.sessionId;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.topBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Text style={styles.backButtonText}>‹</Text>
-          </Pressable>
-          <View style={styles.topBarCopy}>
-            <Text style={styles.eyebrow}>MODUL ASPRAK · DETAIL IZIN</Text>
-            <Text style={styles.pageTitle}>Pemeriksaan izin</Text>
-          </View>
-        </View>
+    <QuestShell
+      activeNav="izin-review"
+      title="Pemeriksaan Izin"
+      subtitle={student?.nama ?? 'Praktikan'}
+      onBack={goBack}
+      roleOverride="asisten"
+    >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {errorMessage ? <ErrorBanner message={errorMessage} /> : null}
 
-        {errorMessage ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Terjadi Kendala</Text>
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryHeader}>
-            <View style={styles.studentBlock}>
-              <Text style={styles.studentName}>{student?.nama ?? 'Praktikan'}</Text>
-              <Text style={styles.studentNim}>
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={styles.headerRow}>
+            <View style={styles.flex1}>
+              <Text style={[styles.studentName, { color: palette.ink }]}>
+                {student?.nama ?? 'Praktikan'}
+              </Text>
+              <Text style={[styles.studentNim, { color: palette.inkMuted }]}>
                 NIM: {student?.nomorInduk ?? permission.praktikanUid}
               </Text>
             </View>
-            <View style={[styles.statusBadge, { backgroundColor: statusMeta.background }]}>
-              <Text style={[styles.statusBadgeText, { color: statusMeta.color }]}>
-                {statusMeta.label}
-              </Text>
+            <View style={[styles.badge, { backgroundColor: statusMeta.bg }]}>
+              <Text style={[styles.badgeText, { color: statusMeta.ink }]}>{statusMeta.label}</Text>
             </View>
           </View>
 
-          <View style={styles.divider} />
-
-          <Text style={styles.metaLine}>Kelas: {courseName}</Text>
-          <Text style={styles.metaLine}>Sesi: {sessionTitle}</Text>
-          <Text style={styles.metaLine}>Waktu pengajuan: {formatTime(permission.createdAt)}</Text>
-        </View>
-
-        {/* Tampilan Detail Sesuai Instruksi PM Bagian 7 */}
-        <View style={styles.detailCard}>
-          <View style={styles.detailBlock}>
-            <Text style={styles.detailHeading}>Alasan:</Text>
-            <Text style={styles.detailBody}>{permission.alasan}</Text>
-          </View>
-
-          <View style={styles.detailBlock}>
-            <Text style={styles.detailHeading}>Analisis AI:</Text>
-            <Text style={styles.detailBodyHighlight}>
-              {getSentimentSummaryText(permission)}
-            </Text>
-          </View>
-
-          <View style={styles.detailBlock}>
-            <Text style={styles.detailHeading}>Status:</Text>
-            <Text style={styles.detailBody}>{statusMeta.label}</Text>
-          </View>
-
-          <View style={styles.noteBanner}>
-            <Text style={styles.noteHeading}>Catatan:</Text>
-            <Text style={styles.noteBody}>
-              Hasil AI hanya informasi pendukung. Keputusan tetap dilakukan Asprak.
+          <View style={[styles.metaBox, { backgroundColor: palette.surfaceSubtle }]}>
+            <Text style={[styles.metaLine, { color: palette.inkSoft }]}>Kelas: {courseName}</Text>
+            <Text style={[styles.metaLine, { color: palette.inkSoft }]}>Sesi: {sessionTitle}</Text>
+            <Text style={[styles.metaLine, { color: palette.inkMuted }]}>
+              Diajukan: {formatTime(permission.createdAt)}
             </Text>
           </View>
         </View>
 
-        <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <Text style={[styles.sectionTitle, { color: palette.ink }]}>Alasan Praktikan</Text>
+          <View style={[styles.reasonBox, { backgroundColor: palette.surfaceSubtle }]}>
+            <Text style={[styles.reasonBody, { color: palette.ink }]}>{permission.alasan}</Text>
+          </View>
+          <Text style={[styles.aiNote, { color: palette.inkMuted }]}>
+            Ringkasan AI: {getSentimentSummaryText(permission)} (pendukung, keputusan tetap dilakukan Asprak).
+          </Text>
+          <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+        </View>
 
         {isPending ? (
-          <View style={styles.decisionCard}>
-            <Text style={styles.decisionTitle}>Keputusan Manual Asprak</Text>
-            <Text style={styles.decisionSubtitle}>
-              Periksa alasan praktikan di atas, lalu pilih keputusan akhir di bawah ini.
+          <View
+            style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.ink }]}>Keputusan Manual Asprak</Text>
+            <Text style={[styles.metaLine, { color: palette.inkMuted }]}>
+              Periksa alasan di atas, lalu tentukan apakah izin diterima atau ditolak.
             </Text>
-            <View style={styles.decisionButtonsRow}>
-              <Pressable
-                disabled={submitting}
-                onPress={() => setPendingDecision('REJECTED')}
-                style={({ pressed }) => [
-                  styles.rejectButton,
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={styles.rejectButtonText}>Tolak Izin</Text>
-              </Pressable>
-
-              <Pressable
-                disabled={submitting}
-                onPress={() => setPendingDecision('APPROVED')}
-                style={({ pressed }) => [
-                  styles.approveButton,
-                  pressed && styles.pressed,
-                ]}>
-                <Text style={styles.approveButtonText}>Terima Izin</Text>
-              </Pressable>
+            <View style={styles.actionsRow}>
+              <View style={styles.flex1}>
+                <PrimaryButton
+                  label="Tolak Izin"
+                  tone="danger"
+                  disabled={submitting}
+                  onPress={() => setPendingDecision('REJECTED')}
+                />
+              </View>
+              <View style={styles.flex1}>
+                <PrimaryButton
+                  label="Terima Izin"
+                  tone="accent"
+                  disabled={submitting}
+                  onPress={() => setPendingDecision('APPROVED')}
+                />
+              </View>
             </View>
           </View>
         ) : (
-          <View style={styles.decidedInfoCard}>
-            <Text style={styles.decidedInfoTitle}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.ink }]}>
               Keputusan Telah Disimpan ({statusMeta.label})
             </Text>
-            <Text style={styles.decidedInfoText}>
+            <Text style={[styles.metaLine, { color: palette.inkMuted }]}>
               Diperiksa pada {formatTime(permission.reviewedAt)} oleh{' '}
               {reviewer ? `${reviewer.nama}${reviewer.nomorInduk ? ` (${reviewer.nomorInduk})` : ''}` : 'Asprak'}.
             </Text>
@@ -358,256 +309,52 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
         )}
       </ScrollView>
 
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setPendingDecision(null)}
-        transparent
-        visible={pendingDecision !== null}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {pendingDecision === 'APPROVED'
-                ? 'Konfirmasi Terima Izin?'
-                : 'Konfirmasi Tolak Izin?'}
-            </Text>
-            <Text style={styles.modalDescription}>
-              {pendingDecision === 'APPROVED'
-                ? 'Anda akan menyetujui pengajuan izin ini. Status akan langsung diperbarui secara real-time di akun praktikan.'
-                : 'Anda akan menolak pengajuan izin ini. Keputusan yang sudah disimpan tidak dapat diubah kembali.'}
-            </Text>
-
-            <View style={styles.modalReasonPreview}>
-              <Text style={styles.modalReasonLabel}>Alasan Praktikan:</Text>
-              <Text style={styles.modalReasonText}>“{permission.alasan}”</Text>
-            </View>
-
-            <View style={styles.modalActions}>
-              <Pressable
-                disabled={submitting}
-                onPress={() => setPendingDecision(null)}
-                style={styles.modalCancelBtn}>
-                <Text style={styles.modalCancelBtnText}>Batal</Text>
-              </Pressable>
-
-              <Pressable
-                disabled={submitting}
-                onPress={handleConfirmDecision}
-                style={[
-                  styles.modalConfirmBtn,
-                  pendingDecision === 'APPROVED'
-                    ? styles.approveBg
-                    : styles.rejectBg,
-                ]}>
-                {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalConfirmBtnText}>
-                    {pendingDecision === 'APPROVED' ? 'Ya, Terima' : 'Ya, Tolak'}
-                  </Text>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+      <ConfirmSheet
+        visible={pendingDecision !== null}
+        title={pendingDecision === 'APPROVED' ? 'Konfirmasi Terima Izin?' : 'Konfirmasi Tolak Izin?'}
+        message={
+          pendingDecision === 'APPROVED'
+            ? 'Pengajuan izin akan diterima dan statusnya langsung diperbarui di akun praktikan.'
+            : 'Pengajuan izin akan ditolak. Keputusan yang disimpan tidak dapat diubah kembali.'
+        }
+        confirmLabel={pendingDecision === 'APPROVED' ? 'Ya, Terima' : 'Ya, Tolak'}
+        tone={pendingDecision === 'APPROVED' ? 'accent' : 'danger'}
+        loading={submitting}
+        onConfirm={() => void handleConfirmDecision()}
+        onCancel={() => setPendingDecision(null)}
+      />
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
-  centered: {
-    alignItems: 'center',
-    flex: 1,
-    gap: 12,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  loadingText: { color: '#475569', fontSize: 14, fontWeight: '600' },
-  emptyTitle: { color: '#0F172A', fontSize: 19, fontWeight: '800', textAlign: 'center' },
-  emptyText: { color: '#64748B', fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  primaryButton: {
-    alignItems: 'center',
-    backgroundColor: '#2563EB',
-    borderRadius: 12,
-    justifyContent: 'center',
-    marginTop: 8,
-    minHeight: 46,
-    paddingHorizontal: 20,
-  },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  centerWrap: { flex: 1, justifyContent: 'center' },
   content: {
-    alignSelf: 'center',
-    gap: 16,
-    maxWidth: 720,
-    paddingBottom: 40,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    width: '100%',
-  },
-  topBar: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  backButton: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E4E7EC',
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
-  backButtonText: { color: '#17233C', fontSize: 34, lineHeight: 36, marginTop: -3 },
-  topBarCopy: { flex: 1 },
-  eyebrow: { color: '#667085', fontSize: 11, fontWeight: '700', letterSpacing: 1.3 },
-  pageTitle: { color: '#101828', fontSize: 23, fontWeight: '800', marginTop: 2 },
-  errorCard: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-  },
-  errorTitle: { color: '#991B1B', fontSize: 13, fontWeight: '800' },
-  errorText: { color: '#7F1D1D', fontSize: 12, lineHeight: 18, marginTop: 4 },
-  summaryCard: {
-    backgroundColor: '#172E73',
-    borderRadius: 20,
-    gap: 8,
-    padding: 18,
-  },
-  summaryHeader: {
-    alignItems: 'flex-start',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  studentBlock: { flex: 1, gap: 3 },
-  studentName: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  studentNim: { color: '#DBEAFE', fontSize: 12, fontWeight: '600' },
-  statusBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  statusBadgeText: { fontSize: 11, fontWeight: '800' },
-  divider: { backgroundColor: 'rgba(255,255,255,0.16)', height: 1, marginVertical: 4 },
-  metaLine: { color: '#E2E8F0', fontSize: 13, fontWeight: '600' },
-  detailCard: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 14,
-    padding: 18,
-  },
-  detailBlock: { gap: 4 },
-  detailHeading: { color: '#475569', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
-  detailBody: { color: '#0F172A', fontSize: 15, lineHeight: 22 },
-  detailBodyHighlight: {
-    color: '#1E293B',
-    fontSize: 15,
-    fontWeight: '700',
-    textTransform: 'capitalize',
-  },
-  noteBanner: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 4,
-    padding: 12,
-  },
-  noteHeading: { color: '#92400E', fontSize: 12, fontWeight: '800' },
-  noteBody: { color: '#78350F', fontSize: 13, lineHeight: 19 },
-  decisionCard: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    padding: 18,
-  },
-  decisionTitle: { color: '#0F172A', fontSize: 16, fontWeight: '800' },
-  decisionSubtitle: { color: '#64748B', fontSize: 13, lineHeight: 19 },
-  decisionButtonsRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
-  rejectButton: {
-    alignItems: 'center',
-    backgroundColor: '#FEE2E2',
-    borderColor: '#FCA5A5',
-    borderRadius: 14,
-    borderWidth: 1,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 50,
-  },
-  rejectButtonText: { color: '#B91C1C', fontSize: 14, fontWeight: '800' },
-  approveButton: {
-    alignItems: 'center',
-    backgroundColor: '#16A34A',
-    borderRadius: 14,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 50,
-  },
-  approveButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  decidedInfoCard: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#CBD5E1',
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 4,
     padding: 16,
-  },
-  decidedInfoTitle: { color: '#0F172A', fontSize: 14, fontWeight: '800' },
-  decidedInfoText: { color: '#475569', fontSize: 12, lineHeight: 18 },
-  modalBackdrop: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
+    paddingBottom: 36,
     gap: 14,
-    maxWidth: 420,
-    padding: 22,
+    maxWidth: 740,
     width: '100%',
+    alignSelf: 'center',
   },
-  modalTitle: { color: '#0F172A', fontSize: 19, fontWeight: '800' },
-  modalDescription: { color: '#475569', fontSize: 13, lineHeight: 20 },
-  modalReasonPreview: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 4,
-    padding: 12,
+  card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
   },
-  modalReasonLabel: { color: '#64748B', fontSize: 11, fontWeight: '700' },
-  modalReasonText: { color: '#0F172A', fontSize: 13, fontStyle: 'italic', lineHeight: 19 },
-  modalActions: { flexDirection: 'row', gap: 12, marginTop: 4 },
-  modalCancelBtn: {
-    alignItems: 'center',
-    backgroundColor: '#F1F5F9',
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    borderWidth: 1,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 46,
-  },
-  modalCancelBtnText: { color: '#0F172A', fontSize: 14, fontWeight: '700' },
-  modalConfirmBtn: {
-    alignItems: 'center',
-    borderRadius: 12,
-    flex: 1,
-    justifyContent: 'center',
-    minHeight: 46,
-  },
-  approveBg: { backgroundColor: '#16A34A' },
-  rejectBg: { backgroundColor: '#DC2626' },
-  modalConfirmBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  pressed: { opacity: 0.72 },
+  flex1: { flex: 1 },
+  studentName: { fontSize: 18, fontWeight: '800' },
+  studentNim: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  metaBox: { borderRadius: 16, padding: 13, gap: 4 },
+  metaLine: { fontSize: 13, lineHeight: 19 },
+  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  reasonBox: { borderRadius: 16, padding: 14 },
+  reasonBody: { fontSize: 14, lineHeight: 21 },
+  aiNote: { fontSize: 12, lineHeight: 18 },
+  actionsRow: { flexDirection: 'row', gap: 10 },
 });
-

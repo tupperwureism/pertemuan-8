@@ -1,8 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, PrimaryButton } from '@/components/screen-kit';
-import { distanceMeters, isWithinRadius, MAX_ACCURACY_METER } from '@/lib/geo';
+import { PrimaryButton } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import type { DeviceLocationStatus } from '@/hooks/use-device-location';
+import { distanceMeters, isWithinRadius, MAX_ACCURACY_METER } from '@/lib/geo';
 import type { DeviceFix, LocationError } from '@/services/locationService';
 import type { LabDoc } from '@/types/firebase';
 
@@ -120,7 +122,8 @@ export function evaluateLocationCheck({
         canAttendByLocation: false,
         distanceMeter: null,
         accuracyMeter: null,
-        disabledReason: 'Izin lokasi ditolak permanen. Aktifkan izin lokasi melalui pengaturan aplikasi.',
+        disabledReason:
+          'Izin lokasi ditolak permanen. Aktifkan izin lokasi melalui pengaturan aplikasi.',
       };
     }
     if (reason === 'SERVICES_DISABLED') {
@@ -207,49 +210,74 @@ export function LocationCheckCard({
   onOpenSettings,
   onRetryLabs,
 }: LocationCheckCardProps) {
+  const { palette } = useThemeMode();
   const { state, distanceMeter, accuracyMeter } = evaluation;
 
   if (state === 'no_lab') {
     return (
-      <View style={[styles.card, styles.neutralCard]}>
-        <View style={styles.headerRow}>
-          <View style={[styles.badge, styles.neutralBadge]}>
-            <Text style={[styles.badgeText, styles.neutralBadgeText]}>Tanpa validasi lokasi</Text>
-          </View>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+        ]}
+      >
+        <View style={[styles.badge, { backgroundColor: palette.surfaceMuted }]}>
+          <Text style={[styles.badgeText, { color: palette.inkMuted }]}>Tanpa validasi lokasi</Text>
         </View>
-        <Text style={styles.title}>Sesi tidak terikat titik laboratorium</Text>
-        <Text style={styles.body}>
+        <Text style={[styles.title, { color: palette.ink }]}>
+          Sesi tidak terikat titik laboratorium
+        </Text>
+        <Text style={[styles.body, { color: palette.inkMuted }]}>
           Sesi ini tidak mensyaratkan pengecekan radius lokasi. Anda dapat langsung melakukan presensi saat sesi dibuka oleh asisten.
         </Text>
       </View>
     );
   }
 
-  if (state === 'loading_lab') {
+  if (state === 'loading_lab' || state === 'checking') {
     return (
-      <View style={[styles.card, styles.infoCard]}>
+      <View
+        style={[styles.card, { backgroundColor: palette.infoBg, borderColor: palette.infoBorder }]}
+      >
         <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.praktikan} />
-          <Text style={styles.title}>Memuat data laboratorium…</Text>
+          <MonolineIcon name="radar" size={20} color={palette.infoInk} animate />
+          <Text style={[styles.title, { color: palette.infoInk }]}>
+            {state === 'loading_lab' ? 'Memuat data laboratorium...' : 'Memeriksa lokasi Anda...'}
+          </Text>
         </View>
-        <Text style={styles.body}>
-          Mengambil koordinat dan radius laboratorium untuk verifikasi presensi.
+        <Text style={[styles.body, { color: palette.infoInk }]}>
+          {state === 'loading_lab'
+            ? 'Mengambil koordinat dan radius laboratorium untuk verifikasi presensi.'
+            : `Menentukan posisi GPS perangkat terhadap ${lab?.nama ?? 'laboratorium'} (radius ${lab?.radiusMeter ?? '-'} m).`}
         </Text>
       </View>
     );
   }
 
-  if (state === 'lab_error') {
+  if (state === 'lab_error' || state === 'lab_missing') {
     return (
-      <View style={[styles.card, styles.dangerCard]}>
-        <View style={[styles.badge, styles.dangerBadge]}>
-          <Text style={[styles.badgeText, styles.dangerBadgeText]}>Data lab gagal dimuat</Text>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: palette.dangerBg, borderColor: palette.dangerBorder },
+        ]}
+      >
+        <View style={[styles.badge, { backgroundColor: palette.surface }]}>
+          <Text style={[styles.badgeText, { color: palette.dangerInk }]}>
+            {state === 'lab_error' ? 'Data lab gagal dimuat' : 'Laboratorium tidak ditemukan'}
+          </Text>
         </View>
-        <Text style={styles.title}>Tidak dapat membaca titik laboratorium</Text>
-        <Text style={styles.body}>
-          {labsErrorMessage || 'Periksa koneksi internet Anda lalu coba muat ulang.'}
+        <Text style={[styles.title, { color: palette.dangerInk }]}>
+          {state === 'lab_error'
+            ? 'Tidak dapat membaca titik laboratorium'
+            : 'Titik laboratorium tidak tersedia'}
         </Text>
-        {onRetryLabs ? (
+        <Text style={[styles.body, { color: palette.dangerInk }]}>
+          {state === 'lab_error'
+            ? labsErrorMessage || 'Periksa koneksi internet Anda lalu coba muat ulang.'
+            : 'Laboratorium yang tertaut pada sesi ini tidak ditemukan atau telah dihapus. Hubungi asisten.'}
+        </Text>
+        {state === 'lab_error' && onRetryLabs ? (
           <View style={styles.actions}>
             <PrimaryButton label="Coba lagi" tone="neutral" onPress={onRetryLabs} />
           </View>
@@ -258,65 +286,23 @@ export function LocationCheckCard({
     );
   }
 
-  if (state === 'lab_missing') {
-    return (
-      <View style={[styles.card, styles.dangerCard]}>
-        <View style={[styles.badge, styles.dangerBadge]}>
-          <Text style={[styles.badgeText, styles.dangerBadgeText]}>Laboratorium tidak ditemukan</Text>
-        </View>
-        <Text style={styles.title}>Titik laboratorium tidak tersedia</Text>
-        <Text style={styles.body}>
-          Laboratorium yang tertaut pada sesi ini tidak ditemukan atau telah dihapus. Hubungi asisten untuk memilih ulang laboratorium.
-        </Text>
-      </View>
-    );
-  }
+  if (state === 'permission_denied' || state === 'permission_blocked') {
+    const blocked = state === 'permission_blocked';
+    const cardBg = blocked ? palette.dangerBg : palette.warningBg;
+    const cardBorder = blocked ? palette.dangerBorder : palette.warningBorder;
+    const cardInk = blocked ? palette.dangerInk : palette.warningInk;
 
-  if (state === 'checking') {
     return (
-      <View style={[styles.card, styles.infoCard]}>
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.praktikan} />
-          <Text style={styles.title}>Memeriksa lokasi Anda…</Text>
+      <View style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+        <View style={[styles.badge, { backgroundColor: palette.surface }]}>
+          <Text style={[styles.badgeText, { color: cardInk }]}>
+            {blocked ? 'Izin lokasi diblokir' : 'Izin lokasi ditolak'}
+          </Text>
         </View>
-        <Text style={styles.body}>
-          Menentukan posisi GPS perangkat terhadap {lab?.nama ?? 'laboratorium'} (radius {lab?.radiusMeter ?? '-'} m).
+        <Text style={[styles.title, { color: cardInk }]}>
+          {blocked ? 'Izin lokasi ditolak permanen' : 'Akses lokasi dibutuhkan'}
         </Text>
-      </View>
-    );
-  }
-
-  if (state === 'permission_denied') {
-    return (
-      <View style={[styles.card, styles.warningCard]}>
-        <View style={[styles.badge, styles.warningBadge]}>
-          <Text style={[styles.badgeText, styles.warningBadgeText]}>Izin lokasi ditolak</Text>
-        </View>
-        <Text style={styles.title}>Akses lokasi dibutuhkan</Text>
-        <Text style={styles.body}>
-          {locationError?.message ??
-            'Izin lokasi ditolak. Izinkan akses lokasi agar aplikasi dapat memverifikasi posisi Anda.'}
-        </Text>
-        <View style={styles.actionsRow}>
-          <View style={styles.flex1}>
-            <PrimaryButton label="Minta izin lagi" tone="praktikan" onPress={onRefreshLocation} />
-          </View>
-          <View style={styles.flex1}>
-            <PrimaryButton label="Buka pengaturan" tone="neutral" onPress={onOpenSettings} />
-          </View>
-        </View>
-      </View>
-    );
-  }
-
-  if (state === 'permission_blocked') {
-    return (
-      <View style={[styles.card, styles.dangerCard]}>
-        <View style={[styles.badge, styles.dangerBadge]}>
-          <Text style={[styles.badgeText, styles.dangerBadgeText]}>Izin diblokir</Text>
-        </View>
-        <Text style={styles.title}>Izin lokasi ditolak permanen</Text>
-        <Text style={styles.body}>
+        <Text style={[styles.body, { color: cardInk }]}>
           {locationError?.message ??
             'Buka pengaturan aplikasi untuk mengaktifkan akses lokasi, lalu kembali dan tekan Coba lagi.'}
         </Text>
@@ -332,72 +318,50 @@ export function LocationCheckCard({
     );
   }
 
-  if (state === 'services_disabled') {
-    return (
-      <View style={[styles.card, styles.warningCard]}>
-        <View style={[styles.badge, styles.warningBadge]}>
-          <Text style={[styles.badgeText, styles.warningBadgeText]}>GPS mati</Text>
-        </View>
-        <Text style={styles.title}>Layanan lokasi perangkat nonaktif</Text>
-        <Text style={styles.body}>
-          {locationError?.message ??
-            'Layanan lokasi (GPS) perangkat sedang mati. Aktifkan GPS lalu coba lagi.'}
-        </Text>
-        <Text style={styles.hint}>
-          Petunjuk: tarik panel notifikasi atau buka Pengaturan perangkat → aktifkan Lokasi/GPS → kembali ke halaman ini dan tekan Coba lagi.
-        </Text>
-        <View style={styles.actions}>
-          <PrimaryButton label="Coba lagi" tone="praktikan" onPress={onRefreshLocation} />
-        </View>
-      </View>
-    );
-  }
+  if (
+    state === 'services_disabled' ||
+    state === 'unavailable' ||
+    state === 'accuracy_unknown' ||
+    state === 'low_accuracy'
+  ) {
+    const title =
+      state === 'services_disabled'
+        ? 'Layanan lokasi perangkat nonaktif'
+        : state === 'unavailable'
+          ? 'Posisi GPS belum ditemukan'
+          : state === 'accuracy_unknown'
+            ? 'Akurasi GPS belum terbaca'
+            : 'Akurasi lokasi belum memenuhi syarat';
 
-  if (state === 'unavailable') {
-    return (
-      <View style={[styles.card, styles.warningCard]}>
-        <View style={[styles.badge, styles.warningBadge]}>
-          <Text style={[styles.badgeText, styles.warningBadgeText]}>Lokasi belum tersedia</Text>
-        </View>
-        <Text style={styles.title}>Posisi GPS belum ditemukan</Text>
-        <Text style={styles.body}>
-          {locationError?.message ??
-            'Lokasi perangkat belum tersedia. Pastikan sinyal GPS aktif lalu coba lagi.'}
-        </Text>
-        <View style={styles.actions}>
-          <PrimaryButton label="Coba lagi" tone="praktikan" onPress={onRefreshLocation} />
-        </View>
-      </View>
-    );
-  }
+    const badgeLabel =
+      state === 'services_disabled'
+        ? 'GPS mati'
+        : state === 'unavailable'
+          ? 'Lokasi belum tersedia'
+          : state === 'accuracy_unknown'
+            ? 'Akurasi tidak diketahui'
+            : 'Akurasi GPS rendah';
 
-  if (state === 'accuracy_unknown') {
-    return (
-      <View style={[styles.card, styles.warningCard]}>
-        <View style={[styles.badge, styles.warningBadge]}>
-          <Text style={[styles.badgeText, styles.warningBadgeText]}>Akurasi tidak diketahui</Text>
-        </View>
-        <Text style={styles.title}>Akurasi GPS belum terbaca</Text>
-        <Text style={styles.body}>
-          Akurasi GPS tidak diketahui, coba lagi di area dengan penerimaan sinyal GPS lebih baik.
-        </Text>
-        <View style={styles.actions}>
-          <PrimaryButton label="Coba lagi" tone="praktikan" onPress={onRefreshLocation} />
-        </View>
-      </View>
-    );
-  }
+    const desc =
+      state === 'low_accuracy'
+        ? `Akurasi GPS saat ini ±${accuracyMeter ?? '-'} m (maksimal yang diterima ${MAX_ACCURACY_METER} m). Pindah ke area terbuka lalu coba lagi.`
+        : state === 'accuracy_unknown'
+          ? 'Akurasi GPS tidak diketahui, coba lagi di area dengan penerimaan sinyal GPS lebih baik.'
+          : (locationError?.message ??
+            'Aktifkan layanan lokasi (GPS) pada perangkat lalu coba lagi.');
 
-  if (state === 'low_accuracy') {
     return (
-      <View style={[styles.card, styles.warningCard]}>
-        <View style={[styles.badge, styles.warningBadge]}>
-          <Text style={[styles.badgeText, styles.warningBadgeText]}>Akurasi GPS rendah</Text>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: palette.warningBg, borderColor: palette.warningBorder },
+        ]}
+      >
+        <View style={[styles.badge, { backgroundColor: palette.surface }]}>
+          <Text style={[styles.badgeText, { color: palette.warningInk }]}>{badgeLabel}</Text>
         </View>
-        <Text style={styles.title}>Akurasi lokasi belum memenuhi syarat</Text>
-        <Text style={styles.body}>
-          Akurasi GPS saat ini ±{accuracyMeter ?? '-'} m (maksimal yang diterima {MAX_ACCURACY_METER} m). Pindah ke dekat jendela atau area terbuka lalu coba lagi.
-        </Text>
+        <Text style={[styles.title, { color: palette.warningInk }]}>{title}</Text>
+        <Text style={[styles.body, { color: palette.warningInk }]}>{desc}</Text>
         <View style={styles.actions}>
           <PrimaryButton label="Coba lagi" tone="praktikan" onPress={onRefreshLocation} />
         </View>
@@ -407,23 +371,33 @@ export function LocationCheckCard({
 
   if (state === 'inside_radius') {
     return (
-      <View style={[styles.card, styles.successCard]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: palette.successBg, borderColor: palette.successBorder },
+        ]}
+      >
         <View style={styles.headerRow}>
-          <View style={[styles.badge, styles.successBadge]}>
-            <Text style={[styles.badgeText, styles.successBadgeText]}>Di dalam radius</Text>
+          <View style={[styles.badge, { backgroundColor: palette.surface }]}>
+            <MonolineIcon name="check" size={14} color={palette.successInk} animate />
+            <Text style={[styles.badgeText, { color: palette.successInk }]}>Di dalam radius</Text>
           </View>
           <Pressable
             accessibilityRole="button"
             onPress={onRefreshLocation}
-            style={({ pressed }) => [styles.refreshChip, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.refreshChip,
+              { backgroundColor: palette.surface, borderColor: palette.successBorder },
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.refreshChipText}>Perbarui</Text>
+            <Text style={[styles.refreshChipText, { color: palette.successInk }]}>Perbarui</Text>
           </Pressable>
         </View>
-        <Text style={styles.successTitle}>
+        <Text style={[styles.title, { color: palette.successInk }]}>
           Di dalam radius (jarak {distanceMeter ?? 0} m)
         </Text>
-        <Text style={styles.successBody}>
+        <Text style={[styles.body, { color: palette.successInk }]}>
           Posisi Anda berada di area {lab?.nama ?? 'laboratorium'} (radius {lab?.radiusMeter ?? '-'} m · akurasi GPS ±{accuracyMeter ?? '-'} m).
         </Text>
       </View>
@@ -431,14 +405,20 @@ export function LocationCheckCard({
   }
 
   return (
-    <View style={[styles.card, styles.dangerCard]}>
-      <View style={[styles.badge, styles.dangerBadge]}>
-        <Text style={[styles.badgeText, styles.dangerBadgeText]}>Di luar radius</Text>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: palette.dangerBg, borderColor: palette.dangerBorder },
+      ]}
+    >
+      <View style={[styles.badge, { backgroundColor: palette.surface }]}>
+        <MonolineIcon name="alert" size={14} color={palette.dangerInk} />
+        <Text style={[styles.badgeText, { color: palette.dangerInk }]}>Di luar radius</Text>
       </View>
-      <Text style={styles.dangerTitle}>
+      <Text style={[styles.title, { color: palette.dangerInk }]}>
         Di luar radius (jarak {distanceMeter ?? 0} m, radius {lab?.radiusMeter ?? '-'} m)
       </Text>
-      <Text style={styles.body}>
+      <Text style={[styles.body, { color: palette.dangerInk }]}>
         Posisi Anda masih terlalu jauh dari {lab?.nama ?? 'laboratorium'} (akurasi GPS ±{accuracyMeter ?? '-'} m). Mendekatlah ke area laboratorium lalu perbarui lokasi.
       </Text>
       <View style={styles.actions}>
@@ -450,30 +430,10 @@ export function LocationCheckCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
+    borderRadius: 20,
     borderWidth: 1,
     gap: 10,
     padding: 16,
-  },
-  neutralCard: {
-    backgroundColor: '#F8FAFC',
-    borderColor: colors.border,
-  },
-  infoCard: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-  },
-  successCard: {
-    backgroundColor: '#ECFDF3',
-    borderColor: '#ABEFC6',
-  },
-  warningCard: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-  },
-  dangerCard: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
   },
   headerRow: {
     alignItems: 'center',
@@ -488,77 +448,25 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  neutralBadge: { backgroundColor: '#E2E8F0' },
-  neutralBadgeText: { color: '#334155' },
-  successBadge: { backgroundColor: '#D1FADF' },
-  successBadgeText: { color: '#065F46' },
-  warningBadge: { backgroundColor: '#FEF3C7' },
-  warningBadgeText: { color: '#92400E' },
-  dangerBadge: { backgroundColor: '#FEE2E2' },
-  dangerBadgeText: { color: '#991B1B' },
-  title: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  successTitle: {
-    color: '#065F46',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  dangerTitle: {
-    color: '#991B1B',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  body: {
-    color: colors.label,
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  successBody: {
-    color: '#166534',
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  hint: {
-    color: '#92400E',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  actions: {
-    marginTop: 4,
-  },
-  actionsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
   },
-  flex1: {
-    flex: 1,
-  },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  title: { fontSize: 15, fontWeight: '800' },
+  body: { fontSize: 13, lineHeight: 20 },
+  actions: { marginTop: 4 },
+  actionsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  flex1: { flex: 1 },
   refreshChip: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#ABEFC6',
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
   },
-  refreshChipText: {
-    color: '#065F46',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.72,
-  },
+  refreshChipText: { fontSize: 12, fontWeight: '800' },
+  pressed: { opacity: 0.75 },
 });

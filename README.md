@@ -1,82 +1,111 @@
-# 📱 Aplikasi Presensi Praktikum — Sprint 1
+# Aplikasi Presensi Praktikum
 
-Aplikasi mobile berbasis **React Native (Expo)** untuk simulasi pencatatan kehadiran kegiatan praktikum melalui dua sudut pandang pengguna: **Asisten** dan **Praktikan**.
+Aplikasi lintas platform (**Android**, **iOS**, dan **Web**) berbasis **React Native (Expo)**, **Expo Router**, **Cloud Firestore**, dan **Midtrans Snap** untuk pencatatan kehadiran praktikum, manajemen izin, validasi geofence laboratorium, serta pengelolaan tagihan denda keterlambatan.
 
-Proyek ini dikembangkan pada **Sprint 1 (Antarmuka dan Alur Praktikum)** dengan fokus pada tata letak responsif (**Flexbox**), navigasi halaman (**Expo Router**), pengelolaan **React State** berbasis data lokal/dummy, serta interaksi menggunakan **Form** dan **Modal / Bottom Sheet**.
+Antarmuka mengadopsi sistem desain **Quest Warm Academic Studio** (dukungan tema Terang dan Gelap yang dapat diganti langsung di header), tata letak adaptif untuk **handphone**, **tablet**, **laptop**, dan **desktop**, serta preview skeleton struktural dengan mikro-animasi monoline geometris ringan yang ramah perangkat berspesifikasi rendah dan menghormati pengaturan *Reduce Motion*.
 
 ---
 
-## 👥 Susunan Tim & Pembagian Tugas (SRS)
+## Pembagian Peran & Ruang Kerja (Strict Role Isolation)
 
-| Peran | Nama Anggota | Tanggung Jawab / Kode SRS |
+Setiap pengguna hanya melihat navigasi, data, dan aksi sesuai perannya masing-masing (diterapkan di `QuestShell`, route guard Expo Router, dan Firestore Security Rules):
+
+| Peran | Menu & Rute Terbatas | Kemampuan Utama |
 | :--- | :--- | :--- |
-| **Project Manager (PM)** | *[Nama Anda]* | Koordinasi Sprint, Spesifikasi SRS, Integrasi & QA |
-| **Programmer 1** | *[Nama Programmer 1]* | **SRS-01 & SRS-02**: Pemilihan Peran/Identitas, Kontrak Data Dummy & Daftar Jadwal Praktikum |
-| **Programmer 2** | *[Nama Programmer 2]* | **SRS-03 & SRS-04**: Modul Asisten (Buka/Tutup Sesi, Form/Modal Konfirmasi & Rekap Kehadiran) |
-| **Programmer 3** | *[Nama Programmer 3]* | **SRS-05 & SRS-06**: Modul Praktikan (Form Presensi, Validasi Anti-Dobel, Modal Feedback & Riwayat Hadir) |
+| **Praktikan** (`praktikan`) | `/jadwal`, `/praktikan/*`, `/peta` | Melihat jadwal kelas, cek radius GPS & catat kehadiran, mengajukan izin ketidakhadiran dengan pratinjau analisis sentimen lokal, serta membayar tagihan denda via Midtrans Snap. |
+| **Asprak** (`asisten`) | `/jadwal`, `/asisten/*`, `/peta` | Membuka/menutup sesi praktikum, mengelola sesi pada `Kelas Saya`, mengajukan **Izin & Penyesuaian Jadwal** beserta alasan & deteksi bentrok waktu (otomatis mengirim notifikasi ke praktikan), memantau rekap hadir, serta menyetujui/menolak izin praktikan. |
+| **Aslab** (`aslab`) | `/aslab/*`, `/peta` | Memantau okupansi seluruh laboratorium (Hari/Minggu/Bulan), CRUD laboratorium & koordinat radius GPS, distribusi Single/Bulk CSV untuk Praktikan dan Asprak, pemindahan anggota antar lab, serta rekap keuangan denda. |
 
 ---
 
-## ✨ Fitur Utama (Sprint 1)
+## Fitur Utama
 
-1. **Pemilihan Peran & Identitas (`SRS-01`)**
-   - Beralih peran antara **Praktikan** dan **Asisten** serta memilih identitas pengguna dummy melalui Form & Modal.
-2. **Jadwal & Detail Sesi (`SRS-02`)**
-   - Melihat daftar jadwal praktikum lengkap dengan informasi nama praktikum, kelas, waktu, ruangan, dan badge status sesi (`Belum Dibuka`, `Dibuka`, `Ditutup`).
-3. **Pengelolaan Sesi oleh Asisten (`SRS-03`)**
-   - Membuka sesi saat praktikum dimulai dan menutup sesi setelah selesai menggunakan Form catatan dan Modal konfirmasi.
-4. **Rekap Kehadiran oleh Asisten (`SRS-04`)**
-   - Memantau daftar praktikan yang telah melakukan presensi beserta waktu kehadirannya, lengkap dengan tampilan *Empty State* saat daftar masih kosong.
-5. **Pencatatan Presensi oleh Praktikan (`SRS-05`)**
-   - Melakukan presensi melalui Form ketika sesi berstatus `Dibuka`, mencatat waktu kehadiran otomatis, menampilkan Modal umpan balik, serta mencegah presensi ganda pada sesi yang sama.
-6. **Riwayat Kehadiran Praktikan (`SRS-06`)**
-   - Melihat daftar catatan kehadiran milik praktikan sendiri beserta waktu presensinya (termasuk tampilan *Empty State* jika belum pernah presensi).
+1. **Autentikasi & Perlindungan Rute Berbasis Peran**
+   - Login berbasis Firebase Auth dengan pengalihan otomatis ke ruang kerja peran yang tepat (`/jadwal` untuk Praktikan/Asprak, `/aslab` untuk Aslab, atau `/akun-bermasalah` bila profil belum tersedia).
+2. **Validasi Lokasi Laboratorium (Geofence + Peta Interaktif)**
+   - Verifikasi jarak perangkat dan akurasi GPS terhadap titik pusat dan radius laboratorium, lengkap dengan peta Leaflet lintas platform (WebView native di Android/iOS dan `iframe` di Web).
+3. **Izin & Penyesuaian Jadwal Asprak**
+   - Asprak dapat mengajukan penyesuaian tanggal, jam, atau ruangan pengganti pada sesi berstatus `BELUM_DIBUKA` dengan alasan terstruktur dan pemeriksaan irisan jadwal, lalu langsung memberi kabar ke seluruh praktikan kelas via notifikasi push.
+4. **Pengajuan Izin Praktikan & Analisis Sentimen Lokal**
+   - Model klasifikasi sentimen lokal berjalan di perangkat sebagai informasi pendukung Asprak tanpa mengambil keputusan otomatis.
+5. **Denda Keterlambatan & Pembayaran Midtrans Snap**
+   - Penerbitan tagihan otomatis bagi praktikan yang melewati masa toleransi laboratorium, pembayaran via Midtrans Snap, verifikasi status oleh backend (`backend/`), dan riwayat transaksi persisten.
+6. **UI/UX Ringan & Adaptif Multi-Perangkat**
+   - Rail ikon kiri untuk tablet/laptop/desktop, bilah navigasi bawah (`>= 48px` target sentuh) untuk handphone, toggle mode Terang/Gelap, skeleton preview berpola layout halaman, dan mikro-animasi `react-native-reanimated` (`transform` & `opacity` saja).
 
 ---
 
-## 📂 Struktur Direktori Utama
+## Struktur Direktori Utama
 
 ```text
-src/
-├── app/
-│   ├── _layout.tsx          # Konfigurasi navigasi utama (Expo Router)
-│   ├── index.tsx            # Halaman Pilih Peran & Identitas (SRS-01)
-│   ├── jadwal/              # Halaman Daftar Jadwal Praktikum (SRS-02)
-│   ├── asisten/             # Halaman Kelola Sesi & Rekap Asisten (SRS-03, SRS-04)
-│   └── praktikan/           # Halaman Presensi & Riwayat Praktikan (SRS-05, SRS-06)
-├── components/              # Komponen UI reusable (Card, Modal, EmptyState)
-└── data/
-    └── dummyData.ts         # Data lokal/dummy untuk pengguna, jadwal, dan sesi
+├── backend/                     # Backend verifikasi & webhook Midtrans Snap
+├── docs/                        # Dokumentasi sprint & SRS
+├── firestore.rules              # Aturan keamanan Firestore (deny-by-default)
+├── tests/                       # Uji unit Firestore Security Rules
+└── src/
+    ├── app/
+    │   ├── _layout.tsx          # ThemeModeProvider, AuthProvider, & Stack.Protected
+    │   ├── login.tsx            # Halaman masuk responsif
+    │   ├── register.tsx         # Pendaftaran publik (role selalu praktikan)
+    │   ├── jadwal/index.tsx     # Workspace jadwal Praktikan & Asprak
+    │   ├── peta/index.tsx       # Peta interaktif laboratorium
+    │   ├── praktikan/           # Detail sesi, presensi GPS, riwayat, izin, & denda
+    │   ├── asisten/             # Kontrol sesi Asprak, Kelas Saya, & pemeriksaan izin
+    │   └── aslab/               # Dashboard Aslab, Kelola Lab, & Distribusi CSV
+    ├── components/
+    │   ├── ui/                  # QuestShell, BrandLogo, MonolineIcon, SkeletonPreview
+    │   ├── asisten/             # RescheduleIzinSheet (Izin Penyesuaian Jadwal Asprak)
+    │   ├── map/                 # Komponen peta Leaflet & sheet informasi lab
+    │   └── screen-kit.tsx       # FormField, PrimaryButton, FormSheet, ConfirmSheet
+    ├── context/                 # AuthContext & ThemeModeContext
+    ├── hooks/                   # Subscription data, lokasi, push token, & preferensi gerak
+    ├── lib/                     # Geofence, kebijakan denda, CSV parser, & jadwal util
+    └── services/                # Klien Firebase, auth, sesi, izin, pembayaran, & notifikasi
 ```
 
 ---
 
-## 🚀 Cara Menjalankan Proyek
+## Cara Menjalankan Proyek
 
 1. **Instal dependensi**
    ```bash
    npm install
    ```
 
-2. **Jalankan server pengembangan Expo**
+2. **Konfigurasi environment (`.env.local`)**
+   Salin `.env.example` menjadi `.env.local`, lalu isi `EXPO_PUBLIC_PAYMENT_API_URL` (URL backend Midtrans Vercel) serta konfigurasi `EXPO_PUBLIC_FIREBASE_*` jika menjalankan aplikasi di Expo Web:
    ```bash
-   npx expo start
+   cp .env.example .env.local
    ```
-   *(Jika menggunakan Wi-Fi kampus/kos yang memblokir koneksi lokal ke HP, gunakan mode tunnel):*
-   ```bash
-   npx expo start --tunnel
-   ```
+   Untuk build native Android, letakkan `google-services.json` di akar proyek (diabaikan oleh Git).
 
-3. **Buka di perangkat**
-   - Scan QR Code yang muncul di terminal menggunakan aplikasi **Expo Go** di Android/iOS, atau tekan `w` untuk membuka di Web Browser.
+3. **Jalankan server pengembangan Expo**
+   - Semua platform (menu interaktif):
+     ```bash
+     npx expo start
+     ```
+   - Web browser (laptop / desktop / mobile browser):
+     ```bash
+     npx expo start --web
+     ```
+   - Jika memakai Wi-Fi yang memblokir koneksi lokal ke perangkat fisik:
+     ```bash
+     npx expo start --tunnel
+     ```
 
 ---
 
-## 🧪 Pemeriksaan Kualitas Kode
+## Pemeriksaan Kualitas & Pengujian
 
-Sebelum melakukan *commit* atau mengumpulkan tugas, pastikan tidak ada error dengan menjalankan:
+Jalankan perintah berikut sebelum melakukan *commit* atau membuka Pull Request:
 
 ```bash
 npx expo lint
 npx tsc --noEmit
+```
+
+Untuk menguji Firestore Security Rules secara lokal dengan Firebase Emulator:
+
+```bash
+npm run test:rules
 ```

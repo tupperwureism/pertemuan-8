@@ -1,17 +1,13 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '@/components/screen-kit';
+import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { ListSkeleton } from '@/components/ui/skeleton-preview';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useMyFines } from '@/hooks/use-payments';
 import { getClassById, subscribeMyAttendances } from '@/services/attendanceService';
 import { getErrorMessage } from '@/services/authService';
@@ -36,20 +32,15 @@ function formatAttendedTime(ts: FirestoreTimestamp | null | undefined): string {
   }).format(ts.toDate())} WIB`;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0) return 'PR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-}
-
 export default function AttendanceHistoryScreen() {
   const { uid, profile, status: authStatus } = useAuth();
+  const { palette } = useThemeMode();
   const { data: myFines } = useMyFines(uid);
 
   const [attendances, setAttendances] = useState<AttendanceDoc[]>([]);
   const [sessionMap, setSessionMap] = useState<Record<string, SessionDoc>>({});
   const [classMap, setClassMap] = useState<Record<string, ClassDoc>>({});
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -61,10 +52,17 @@ export default function AttendanceHistoryScreen() {
     };
   }, [myFines]);
 
+  const stats = useMemo(() => {
+    const late = attendances.filter((a) => a.timeliness === 'TERLAMBAT').length;
+    return {
+      total: attendances.length,
+      onTime: attendances.length - late,
+      late,
+    };
+  }, [attendances]);
+
   useEffect(() => {
-    if (!uid) {
-      return;
-    }
+    if (!uid) return;
 
     const unsubAttendances = subscribeMyAttendances(
       uid,
@@ -87,9 +85,7 @@ export default function AttendanceHistoryScreen() {
         });
         setSessionMap(nextMap);
       },
-      () => {
-        // Jangan gagalkan layar riwayat bila metadata sesi belum termuat.
-      },
+      () => undefined,
     );
 
     return () => {
@@ -122,418 +118,238 @@ export default function AttendanceHistoryScreen() {
     };
   }, [attendances, uid]);
 
-  const displayName = profile?.nama ?? (uid ? 'Praktikan' : 'Belum Login');
-  const displayNim = profile?.nomorInduk ?? (uid ? uid.slice(0, 8) : '-');
+  const filteredAttendances = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return attendances;
+    return attendances.filter((item) => {
+      const sess = sessionMap[item.sessionId];
+      const cls = classMap[item.classId];
+      const title = `${cls?.mataPraktikum ?? ''} ${sess?.judul ?? ''} ${cls?.kodeKelas ?? ''}`.toLowerCase();
+      return title.includes(q) || (item.catatan ?? '').toLowerCase().includes(q);
+    });
+  }, [attendances, classMap, searchQuery, sessionMap]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.topBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Text style={styles.backButtonText}>‹</Text>
-          </Pressable>
-          <View style={styles.topBarCopy}>
-            <Text style={styles.eyebrow}>MODUL PRAKTIKAN</Text>
-            <Text style={styles.pageTitle}>Catatan kehadiran saya</Text>
-          </View>
-        </View>
-
-        <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{getInitials(displayName)}</Text>
-          </View>
-          <View style={styles.profileCopy}>
-            <Text style={styles.profileName}>{displayName}</Text>
-            <Text style={styles.profileNim}>{displayNim} · Praktikan</Text>
-          </View>
-          <View style={styles.totalBadge}>
-            <Text style={styles.totalNumber}>{attendances.length}</Text>
-            <Text style={styles.totalLabel}>Hadir</Text>
-          </View>
-        </View>
-
-        <View style={styles.shortcutRow}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/praktikan/denda' as Href)}
-            style={({ pressed }) => [
-              styles.shortcutBtn,
-              unpaidSummary.count > 0 ? styles.finesAlertBtn : styles.finesShortcutBtn,
-              pressed && styles.pressed,
-            ]}>
-            <Text
+    <QuestShell
+      activeNav="riwayat"
+      title="Riwayat Kehadiran"
+      subtitle={`${profile?.nama ?? 'Praktikan'} (${profile?.nomorInduk ?? '-'})`}
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Cari riwayat mata praktikum atau sesi..."
+      roleOverride="praktikan"
+    >
+      {authStatus === 'loading' || (Boolean(uid) && loading) ? (
+        <ListSkeleton label="Memuat catatan kehadiran..." />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.summaryRow}>
+            <View
               style={[
-                styles.shortcutTitle,
-                unpaidSummary.count > 0 ? styles.finesAlertTitle : styles.finesShortcutTitle,
-              ]}>
-              Tagihan &amp; Denda
-            </Text>
-            <Text
-              style={[
-                styles.shortcutSub,
-                unpaidSummary.count > 0 ? styles.finesAlertSub : styles.finesShortcutSub,
-              ]}>
-              {unpaidSummary.count > 0
-                ? `${unpaidSummary.count} belum dibayar (${formatRupiah(unpaidSummary.total)})`
-                : 'Cek tagihan & riwayat'}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/praktikan/izin' as Href)}
-            style={({ pressed }) => [styles.shortcutBtn, styles.permissionSwitchBtn, pressed && styles.pressed]}>
-            <Text style={styles.permissionSwitchText}>Status Izin</Text>
-            <Text style={styles.permissionSwitchSub}>Riwayat pengajuan izin</Text>
-          </Pressable>
-        </View>
-
-        {errorMessage ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Gagal memuat riwayat</Text>
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionEyebrow}>RIWAYAT REAL-TIME</Text>
-            <Text style={styles.sectionTitle}>Presensi tercatat</Text>
-          </View>
-          <Text style={styles.itemCount}>{attendances.length} catatan</Text>
-        </View>
-
-        {authStatus === 'loading' || (Boolean(uid) && loading) ? (
-          <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color={colors.praktikan} />
-            <Text style={styles.loadingText}>Memuat catatan kehadiran dari Firestore...</Text>
-          </View>
-        ) : !uid ? (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Text style={styles.emptyIconText}>0</Text>
+                styles.statCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.statNum, { color: palette.ink }]}>{stats.total}</Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Total Hadir</Text>
             </View>
-            <Text style={styles.emptyTitle}>Anda belum login</Text>
-            <Text style={styles.emptyText}>
-              Silakan masuk menggunakan akun praktikan untuk melihat riwayat kehadiran yang tersimpan di Cloud Firestore.
-            </Text>
+            <View
+              style={[
+                styles.statCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.statNum, { color: palette.successInk }]}>{stats.onTime}</Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Tepat Waktu</Text>
+            </View>
+            <View
+              style={[
+                styles.statCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.statNum, { color: palette.warningInk }]}>{stats.late}</Text>
+              <Text style={[styles.statLabel, { color: palette.inkMuted }]}>Terlambat</Text>
+            </View>
+          </View>
+
+          {unpaidSummary.count > 0 ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.replace('/')}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
-              <Text style={styles.primaryButtonText}>Ke halaman utama</Text>
+              onPress={() => router.push('/praktikan/denda' as Href)}
+              style={({ pressed }) => [
+                styles.alertBanner,
+                { backgroundColor: palette.warningBg, borderColor: palette.warningBorder },
+                pressed && styles.pressed,
+              ]}
+            >
+              <MonolineIcon name="wallet" size={18} color={palette.warningInk} />
+              <View style={styles.flex1}>
+                <Text style={[styles.alertTitle, { color: palette.warningInk }]}>
+                  {unpaidSummary.count} Denda Belum Dibayar ({formatRupiah(unpaidSummary.total)})
+                </Text>
+                <Text style={[styles.alertSub, { color: palette.warningInk }]}>
+                  Ketuk untuk menyelesaikan tagihan via Midtrans Snap.
+                </Text>
+              </View>
+              <MonolineIcon name="chevronRight" size={16} color={palette.warningInk} />
             </Pressable>
-          </View>
-        ) : attendances.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Text style={styles.emptyIconText}>0</Text>
-            </View>
-            <Text style={styles.emptyTitle}>Belum ada catatan kehadiran</Text>
-            <Text style={styles.emptyText}>
-              Kehadiran yang berhasil dicatat pada sesi yang sedang dibuka akan muncul secara real-time di halaman ini.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
-              <Text style={styles.primaryButtonText}>Kembali ke jadwal</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View style={styles.list}>
-            {attendances.map((item, index) => {
-              const sess = sessionMap[item.sessionId];
-              const cls = classMap[item.classId];
-              const title = cls
-                ? (sess ? `${cls.mataPraktikum} - ${sess.judul}` : cls.mataPraktikum)
-                : (sess?.judul ?? `Sesi ${item.sessionId}`);
-              const kelasLabel = cls?.kodeKelas ?? cls?.nama ?? item.classId;
-              const isLate = item.timeliness === 'TERLAMBAT';
-              const lateMins = item.lateMinutes ?? 0;
-              const badgeLabel = isLate
-                ? lateMins > 0
-                  ? `Terlambat (+${lateMins} mnt)`
-                  : 'Terlambat'
-                : 'Tepat Waktu';
+          ) : null}
 
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => router.push(`/praktikan/${item.sessionId}` as Href)}
-                  style={({ pressed }) => [styles.historyCard, pressed && styles.pressed]}>
-                  <View style={styles.timelineColumn}>
-                    <View style={[styles.checkCircle, isLate && styles.lateCircle]}>
-                      <Text style={[styles.checkText, isLate && styles.lateCircleText]}>
-                        {isLate ? '!' : '✓'}
-                      </Text>
-                    </View>
-                    {index < attendances.length - 1 ? <View style={styles.timelineLine} /> : null}
-                  </View>
-                  <View style={styles.historyContent}>
-                    <View style={styles.historyHeader}>
-                      <Text style={styles.historyTitle}>{title}</Text>
-                      <View style={[styles.presentBadge, isLate && styles.lateBadge]}>
-                        <Text style={[styles.presentBadgeText, isLate && styles.lateBadgeText]}>
-                          {badgeLabel}
+          {errorMessage ? <ErrorBanner message={errorMessage} /> : null}
+
+          {filteredAttendances.length === 0 ? (
+            <EmptyState
+              icon="inbox"
+              title={
+                attendances.length === 0
+                  ? 'Belum ada catatan kehadiran'
+                  : 'Riwayat tidak ditemukan'
+              }
+              subtitle={
+                attendances.length === 0
+                  ? 'Kehadiran yang berhasil Anda catat pada sesi praktikum akan muncul di sini.'
+                  : 'Coba ubah kata kunci pencarian.'
+              }
+              action={
+                attendances.length === 0 ? (
+                  <PrimaryButton
+                    label="Buka Jadwal Praktikum"
+                    onPress={() => router.replace('/jadwal' as Href)}
+                  />
+                ) : undefined
+              }
+            />
+          ) : (
+            <View style={styles.list}>
+              {filteredAttendances.map((item) => {
+                const sess = sessionMap[item.sessionId];
+                const cls = classMap[item.classId];
+                const title = cls
+                  ? sess
+                    ? `${cls.mataPraktikum} - ${sess.judul}`
+                    : cls.mataPraktikum
+                  : (sess?.judul ?? `Sesi ${item.sessionId}`);
+                const kelasLabel = cls?.kodeKelas ?? cls?.nama ?? item.classId;
+                const isLate = item.timeliness === 'TERLAMBAT';
+                const lateMins = item.lateMinutes ?? 0;
+
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/praktikan/${item.sessionId}` as Href)}
+                    style={({ pressed }) => [
+                      styles.card,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.cardHeader}>
+                      <View
+                        style={[
+                          styles.statusIconCircle,
+                          {
+                            backgroundColor: isLate ? palette.warningBg : palette.successBg,
+                          },
+                        ]}
+                      >
+                        <MonolineIcon
+                          name={isLate ? 'alert' : 'check'}
+                          size={17}
+                          color={isLate ? palette.warningInk : palette.successInk}
+                        />
+                      </View>
+                      <View style={styles.flex1}>
+                        <Text style={[styles.cardTitle, { color: palette.ink }]}>{title}</Text>
+                        <Text style={[styles.cardMeta, { color: palette.inkMuted }]}>
+                          Kelas {kelasLabel} · {formatAttendedTime(item.attendedAt)}
                         </Text>
                       </View>
-                    </View>
-                    <Text style={styles.historyMeta}>
-                      {kelasLabel} · {item.sessionId.toUpperCase()}
-                    </Text>
-                    <View style={styles.divider} />
-                    <View style={styles.historyFooter}>
-                      <View style={styles.timeBlock}>
-                        <Text style={styles.footerLabel}>Waktu tercatat</Text>
-                        <Text style={styles.footerValue}>{formatAttendedTime(item.attendedAt)}</Text>
-                      </View>
-                      <View style={styles.noteBlock}>
-                        <Text style={styles.footerLabel}>Catatan</Text>
-                        <Text style={styles.noteValue} numberOfLines={2}>
-                          {item.catatan || 'Hadir'}
+                      <View
+                        style={[
+                          styles.badge,
+                          { backgroundColor: isLate ? palette.warningBg : palette.successBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.badgeText,
+                            { color: isLate ? palette.warningInk : palette.successInk },
+                          ]}
+                        >
+                          {isLate
+                            ? lateMins > 0
+                              ? `Terlambat (+${lateMins} mnt)`
+                              : 'Terlambat'
+                            : 'Tepat Waktu'}
                         </Text>
                       </View>
                     </View>
 
-                    {isLate ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        onPress={() => router.push('/praktikan/denda' as Href)}
-                        style={({ pressed }) => [styles.fineLinkRow, pressed && styles.pressed]}>
-                        <Text style={styles.fineLinkText}>Lihat &amp; bayar tagihan denda</Text>
-                      </Pressable>
+                    {item.catatan ? (
+                      <View
+                        style={[styles.noteBox, { backgroundColor: palette.surfaceSubtle }]}
+                      >
+                        <Text style={[styles.noteText, { color: palette.inkSoft }]}>
+                          Catatan: {item.catatan}
+                        </Text>
+                      </View>
                     ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+      )}
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: {
-    alignSelf: 'center',
-    gap: 16,
-    maxWidth: 720,
-    paddingBottom: 40,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    width: '100%',
-  },
-  topBar: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  backButton: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
-  backButtonText: { color: colors.text, fontSize: 34, lineHeight: 36, marginTop: -3 },
-  topBarCopy: { flex: 1 },
-  eyebrow: { color: '#475569', fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-  pageTitle: { color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 2 },
-  profileCard: {
-    alignItems: 'center',
-    backgroundColor: '#172E73',
-    borderRadius: 20,
-    flexDirection: 'row',
-    padding: 18,
-  },
-  avatar: {
-    alignItems: 'center',
-    backgroundColor: '#DBEAFE',
-    borderRadius: 22,
-    height: 44,
-    justifyContent: 'center',
-    width: 44,
-  },
-  avatarText: { color: '#1E40AF', fontSize: 14, fontWeight: '900' },
-  profileCopy: { flex: 1, minWidth: 0, marginLeft: 12 },
-  profileName: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  profileNim: { color: '#DBEAFE', fontSize: 12, marginTop: 3 },
-  totalBadge: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 14,
-    minWidth: 56,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-  },
-  totalNumber: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
-  totalLabel: { color: '#DBEAFE', fontSize: 10, fontWeight: '700' },
-  shortcutRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  shortcutBtn: {
+  content: { padding: 14, paddingBottom: 32, gap: 14 },
+  summaryRow: { flexDirection: 'row', gap: 10 },
+  statCard: {
     flex: 1,
-    minHeight: 58,
-    borderRadius: 14,
+    borderRadius: 20,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    justifyContent: 'center',
+    padding: 16,
     gap: 2,
   },
-  finesShortcutBtn: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-  },
-  finesAlertBtn: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#FDBA74',
-  },
-  shortcutTitle: { fontSize: 13, fontWeight: '800' },
-  shortcutSub: { fontSize: 11, fontWeight: '600' },
-  finesShortcutTitle: { color: colors.text },
-  finesShortcutSub: { color: '#475569' },
-  finesAlertTitle: { color: '#9A3412' },
-  finesAlertSub: { color: '#9A3412' },
-  permissionSwitchBtn: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-  },
-  permissionSwitchText: { color: '#1E40AF', fontSize: 13, fontWeight: '800' },
-  permissionSwitchSub: { color: '#1E40AF', fontSize: 11, fontWeight: '600' },
-  errorCard: {
-    backgroundColor: colors.dangerBg,
-    borderColor: colors.dangerBorder,
-    borderRadius: 16,
+  statNum: { fontSize: 24, fontWeight: '800' },
+  statLabel: { fontSize: 12, fontWeight: '600' },
+  alertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 18,
     borderWidth: 1,
     padding: 14,
   },
-  errorTitle: { color: colors.dangerText, fontSize: 13, fontWeight: '800' },
-  errorText: { color: colors.dangerText, fontSize: 12, lineHeight: 18, marginTop: 4 },
-  loadingCard: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    paddingVertical: 40,
-  },
-  loadingText: { color: '#475569', fontSize: 13, fontWeight: '600' },
-  sectionHeader: {
-    alignItems: 'flex-end',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  sectionEyebrow: { color: colors.praktikan, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
-  sectionTitle: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 2 },
-  itemCount: { color: '#475569', fontSize: 12, fontWeight: '700' },
+  alertTitle: { fontSize: 13, fontWeight: '800' },
+  alertSub: { fontSize: 12 },
   list: { gap: 12 },
-  historyCard: {
-    backgroundColor: colors.card,
-    borderColor: colors.border,
-    borderRadius: 18,
+  card: {
+    borderRadius: 22,
     borderWidth: 1,
-    flexDirection: 'row',
     padding: 16,
+    gap: 12,
   },
-  timelineColumn: { alignItems: 'center', marginRight: 13 },
-  checkCircle: {
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  statusIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 999,
     alignItems: 'center',
-    backgroundColor: '#DCFCE7',
-    borderRadius: 15,
-    height: 30,
     justifyContent: 'center',
-    width: 30,
   },
-  lateCircle: {
-    backgroundColor: '#FFEDD5',
-  },
-  checkText: { color: '#166534', fontSize: 15, fontWeight: '900' },
-  lateCircleText: { color: '#9A3412' },
-  timelineLine: { backgroundColor: colors.border, flex: 1, marginTop: 7, minHeight: 22, width: 2 },
-  historyContent: { flex: 1, minWidth: 0 },
-  historyHeader: { alignItems: 'flex-start', flexDirection: 'row', gap: 10 },
-  historyTitle: { color: colors.text, flex: 1, fontSize: 15, fontWeight: '800', lineHeight: 21 },
-  presentBadge: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#86EFAC',
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
-  lateBadge: {
-    backgroundColor: '#FFEDD5',
-    borderColor: '#FDBA74',
-  },
-  presentBadgeText: { color: '#166534', fontSize: 10, fontWeight: '800' },
-  lateBadgeText: { color: '#9A3412' },
-  historyMeta: { color: '#475569', fontSize: 12, marginTop: 5 },
-  divider: { backgroundColor: colors.border, height: 1, marginVertical: 12 },
-  historyFooter: { flexDirection: 'row', gap: 16 },
-  timeBlock: { flex: 1, minWidth: 0 },
-  footerLabel: { color: '#475569', fontSize: 10, fontWeight: '700', textTransform: 'uppercase' },
-  footerValue: { color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 4 },
-  noteBlock: { flex: 1, minWidth: 0 },
-  noteValue: { color: '#334155', fontSize: 12, lineHeight: 17, marginTop: 4 },
-  fineLinkRow: {
-    marginTop: 10,
-    minHeight: 40,
-    borderRadius: 10,
-    backgroundColor: '#FFEDD5',
-    borderWidth: 1,
-    borderColor: '#FDBA74',
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  fineLinkText: {
-    color: '#9A3412',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  emptyCard: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: colors.inputBorder,
-    borderRadius: 20,
-    borderStyle: 'dashed',
-    borderWidth: 1,
-    paddingHorizontal: 24,
-    paddingVertical: 36,
-  },
-  emptyIcon: {
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderRadius: 30,
-    height: 60,
-    justifyContent: 'center',
-    width: 60,
-  },
-  emptyIconText: { color: colors.praktikan, fontSize: 28, fontWeight: '800' },
-  emptyTitle: { color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 16, textAlign: 'center' },
-  emptyText: { color: '#475569', fontSize: 14, lineHeight: 21, marginTop: 7, textAlign: 'center' },
-  primaryButton: {
-    alignItems: 'center',
-    backgroundColor: colors.praktikan,
-    borderRadius: 14,
-    justifyContent: 'center',
-    marginTop: 20,
-    minHeight: 48,
-    paddingHorizontal: 22,
-  },
-  primaryButtonPressed: { backgroundColor: '#1D4ED8', transform: [{ scale: 0.99 }] },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  pressed: { opacity: 0.78 },
+  cardTitle: { fontSize: 15, fontWeight: '800' },
+  cardMeta: { fontSize: 12, marginTop: 2 },
+  badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  badgeText: { fontSize: 11, fontWeight: '800' },
+  noteBox: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9 },
+  noteText: { fontSize: 12, lineHeight: 18 },
+  flex1: { flex: 1, minWidth: 140 },
+  pressed: { opacity: 0.85 },
 });

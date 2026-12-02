@@ -22,7 +22,7 @@ export function buildLeafletHtml(): string {
         height: 100%;
         margin: 0;
         padding: 0;
-        background: #e2e8f0;
+        background: #F4F1E8;
       }
 
       .leaflet-control-attribution {
@@ -52,10 +52,20 @@ export function buildLeafletHtml(): string {
         var loadErrorSent = false;
 
         function send(message) {
+          var serialized = JSON.stringify(message);
           if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
-            window.ReactNativeWebView.postMessage(JSON.stringify(message));
+            window.ReactNativeWebView.postMessage(serialized);
+          } else if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ __rnwv: true, data: serialized }, '*');
           }
         }
+
+        window.addEventListener('message', function (event) {
+          var payload = event && event.data;
+          if (payload && payload.__rnwvCmd && typeof window[payload.__rnwvCmd] === 'function') {
+            window[payload.__rnwvCmd].apply(window, payload.args || []);
+          }
+        });
 
         function reportLoadError(message) {
           if (loadErrorSent) return;
@@ -117,18 +127,18 @@ export function buildLeafletHtml(): string {
 
               window.L.circle(latLng, {
                 radius: isFiniteNumber(lab.radiusMeter) && lab.radiusMeter > 0 ? lab.radiusMeter : 1,
-                color: isSelected ? '#7c3aed' : '#2563eb',
+                color: isSelected ? '#D97706' : '#18181B',
                 weight: isSelected ? 2.5 : 1.5,
-                fillColor: isSelected ? '#8b5cf6' : '#3b82f6',
-                fillOpacity: isSelected ? 0.18 : 0.1,
+                fillColor: isSelected ? '#F5C518' : '#525048',
+                fillOpacity: isSelected ? 0.24 : 0.12,
                 interactive: false,
               }).addTo(labLayers);
 
               var marker = window.L.circleMarker(latLng, {
                 radius: isSelected ? 10 : 8,
-                color: '#ffffff',
+                color: '#FFFFFF',
                 weight: 3,
-                fillColor: isSelected ? '#7c3aed' : '#2563eb',
+                fillColor: isSelected ? '#F5C518' : '#18181B',
                 fillOpacity: 1,
                 bubblingMouseEvents: false,
               }).addTo(labLayers);

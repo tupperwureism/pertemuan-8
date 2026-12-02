@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { buildLeafletHtml } from '@/components/map/lab-map-html';
+import { PlatformWebView, type PlatformWebViewHandle } from '@/components/platform-webview';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import type { DeviceFix } from '@/services/locationService';
 import type { LabDoc } from '@/types/firebase';
 
@@ -13,11 +14,6 @@ type WebViewMessage =
   | { type: 'READY' }
   | { type: 'SELECT_LAB'; labId: string | null }
   | { type: 'LOAD_ERROR'; message?: string };
-
-function scriptCall(functionName: string, ...args: unknown[]): string {
-  const serializedArgs = args.map((arg) => JSON.stringify(arg)).join(',');
-  return `if (window.${functionName}) { window.${functionName}(${serializedArgs}); } true;`;
-}
 
 export function LabMap({
   labs,
@@ -30,7 +26,8 @@ export function LabMap({
   selectedLabId: string | null;
   onSelectLab: (lab: LabDoc | null) => void;
 }) {
-  const webViewRef = useRef<WebView>(null);
+  const { palette } = useThemeMode();
+  const webViewRef = useRef<PlatformWebViewHandle>(null);
   const lastFitKeyRef = useRef<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -52,7 +49,7 @@ export function LabMap({
       longitude,
       radiusMeter,
     }));
-    webViewRef.current?.injectJavaScript(scriptCall('setLabs', payload, selectedLabId));
+    webViewRef.current?.postCommand('setLabs', payload, selectedLabId);
   }, [labs, mapReady, selectedLabId]);
 
   useEffect(() => {
@@ -64,14 +61,14 @@ export function LabMap({
           accuracy: userFix.accuracy,
         }
       : null;
-    webViewRef.current?.injectJavaScript(scriptCall('setUser', fix));
+    webViewRef.current?.postCommand('setUser', fix);
   }, [mapReady, userFix]);
 
   useEffect(() => {
     if (!mapReady) return;
     if (lastFitKeyRef.current === fitKey) return;
     lastFitKeyRef.current = fitKey;
-    webViewRef.current?.injectJavaScript(scriptCall('fitAll'));
+    webViewRef.current?.postCommand('fitAll');
   }, [fitKey, mapReady]);
 
   const showLoadError = useCallback((message?: string) => {
@@ -80,10 +77,10 @@ export function LabMap({
   }, []);
 
   const handleMessage = useCallback(
-    (event: WebViewMessageEvent) => {
+    (rawData: string) => {
       let message: WebViewMessage;
       try {
-        message = JSON.parse(event.nativeEvent.data) as WebViewMessage;
+        message = JSON.parse(rawData) as WebViewMessage;
       } catch {
         return;
       }
@@ -112,29 +109,37 @@ export function LabMap({
   }, []);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: palette.surfaceMuted }]}>
       {loadError ? (
-        <View accessibilityRole="alert" style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Peta tidak dapat dimuat</Text>
-          <Text style={styles.errorText}>Periksa koneksi internet.</Text>
-          <Pressable accessibilityRole="button" onPress={retry} style={styles.retryButton}>
-            <Text style={styles.retryText}>Coba lagi</Text>
+        <View
+          accessibilityRole="alert"
+          style={[
+            styles.errorCard,
+            { backgroundColor: palette.surface, borderColor: palette.dangerBorder },
+          ]}
+        >
+          <Text style={[styles.errorTitle, { color: palette.dangerInk }]}>Peta tidak dapat dimuat</Text>
+          <Text style={[styles.errorText, { color: palette.inkMuted }]}>Periksa koneksi internet.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={retry}
+            style={[styles.retryButton, { backgroundColor: palette.primaryBg }]}
+          >
+            <Text style={[styles.retryText, { color: palette.primaryInk }]}>Coba lagi</Text>
           </Pressable>
         </View>
       ) : (
-        <WebView
+        <PlatformWebView
           key={reloadKey}
           ref={webViewRef}
+          title="Peta Laboratorium"
           source={{ html, baseUrl: WEBVIEW_BASE_URL }}
-          originWhitelist={['*']}
           userAgent={WEBVIEW_USER_AGENT}
-          javaScriptEnabled
-          domStorageEnabled
           scrollEnabled={false}
           onMessage={handleMessage}
-          onError={(event) => showLoadError(event.nativeEvent.description)}
-          onHttpError={(event) =>
-            showLoadError(`HTTP ${event.nativeEvent.statusCode}: ${event.nativeEvent.description}`)
+          onError={showLoadError}
+          onHttpError={(statusCode, description) =>
+            showLoadError(`HTTP ${statusCode}: ${description}`)
           }
           style={styles.webView}
           containerStyle={styles.webViewContainer}

@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors, PrimaryButton } from '@/components/screen-kit';
+import { PrimaryButton } from '@/components/screen-kit';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import {
   createEmptyCsvRow,
   CSV_COLUMNS,
@@ -50,6 +51,7 @@ export function BulkReviewList({
   onChangeRows: (next: CsvReviewRow[]) => void;
   onSubmit: (acceptedRows: CsvReviewRow[]) => void;
 }) {
+  const { palette } = useThemeMode();
   const columns = CSV_COLUMNS[type];
   const acceptedRows = rows.filter((r) => r.accepted);
   const deniedCount = rows.length - acceptedRows.length;
@@ -83,12 +85,16 @@ export function BulkReviewList({
 
   return (
     <View style={styles.container}>
-      <View style={styles.summaryBar}>
-        <Text style={styles.summaryText}>
+      <View style={[styles.summaryBar, { backgroundColor: palette.surfaceSubtle }]}>
+        <Text style={[styles.summaryText, { color: palette.inkSoft }]}>
           {acceptedRows.length} disetujui · {deniedCount} ditolak · {invalidAcceptedCount} perlu dilengkapi
         </Text>
-        <Pressable accessibilityRole="button" onPress={addEmptyRow} style={styles.addRowButton}>
-          <Text style={styles.addRowText}>+ Tambah Baris</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={addEmptyRow}
+          style={[styles.addRowButton, { backgroundColor: palette.accentSoftBg }]}
+        >
+          <Text style={[styles.addRowText, { color: palette.accentSoftInk }]}>+ Tambah Baris</Text>
         </Pressable>
       </View>
 
@@ -106,13 +112,17 @@ export function BulkReviewList({
               key={row.id}
               style={[
                 styles.rowCard,
-                !row.accepted && styles.rowCardDenied,
-                row.accepted && !isValid && styles.rowCardInvalid,
+                {
+                  backgroundColor: !row.accepted ? palette.surfaceSubtle : palette.surface,
+                  borderColor: row.accepted && !isValid ? palette.dangerBorder : palette.border,
+                },
+                !row.accepted && { opacity: 0.6 },
               ]}
             >
               <View style={styles.rowHeader}>
-                <Text style={styles.rowTitle}>
-                  Baris #{idx + 1} · {row.accepted ? (isValid ? 'Siap Simpan' : 'Perlu Dilengkapi') : 'Ditolak (Diabaikan)'}
+                <Text style={[styles.rowTitle, { color: palette.ink }]}>
+                  Baris #{idx + 1} ·{' '}
+                  {row.accepted ? (isValid ? 'Siap Simpan' : 'Perlu Dilengkapi') : 'Ditolak'}
                 </Text>
                 <View style={styles.decisionGroup}>
                   <Pressable
@@ -122,13 +132,15 @@ export function BulkReviewList({
                     }}
                     style={[
                       styles.decisionPill,
-                      row.accepted ? styles.acceptActive : styles.decisionInactive,
+                      {
+                        backgroundColor: row.accepted ? palette.successBg : palette.surfaceMuted,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.decisionText,
-                        row.accepted && styles.decisionTextActive,
+                        { color: row.accepted ? palette.successInk : palette.inkMuted },
                       ]}
                     >
                       Accept
@@ -141,13 +153,15 @@ export function BulkReviewList({
                     }}
                     style={[
                       styles.decisionPill,
-                      !row.accepted ? styles.denyActive : styles.decisionInactive,
+                      {
+                        backgroundColor: !row.accepted ? palette.dangerBg : palette.surfaceMuted,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.decisionText,
-                        !row.accepted && styles.decisionTextActive,
+                        { color: !row.accepted ? palette.dangerInk : palette.inkMuted },
                       ]}
                     >
                       Deny
@@ -162,21 +176,32 @@ export function BulkReviewList({
                   const val = row.values[col] ?? '';
                   return (
                     <View key={col} style={styles.fieldItem}>
-                      <Text style={styles.fieldLabel}>{COLUMN_LABELS[col] ?? col}</Text>
+                      <Text style={[styles.fieldLabel, { color: palette.inkMuted }]}>
+                        {COLUMN_LABELS[col] ?? col}
+                      </Text>
                       <TextInput
                         value={val}
                         onChangeText={(text) => updateField(row.id, col, text)}
                         placeholder={`Isi ${COLUMN_LABELS[col] ?? col}`}
-                        placeholderTextColor="#94A3B8"
-                        autoCapitalize={col === 'email' ? 'none' : col === 'kode' ? 'characters' : 'sentences'}
+                        placeholderTextColor={palette.inkMuted}
+                        autoCapitalize={
+                          col === 'email' ? 'none' : col === 'kode' ? 'characters' : 'sentences'
+                        }
                         keyboardType={NUMERIC_COLUMNS.has(col) ? 'numbers-and-punctuation' : 'default'}
                         style={[
                           styles.input,
-                          row.accepted && fieldErr ? styles.inputError : null,
+                          {
+                            backgroundColor: palette.surfaceSubtle,
+                            borderColor:
+                              row.accepted && fieldErr ? palette.dangerBorder : palette.borderStrong,
+                            color: palette.ink,
+                          },
                         ]}
                       />
                       {row.accepted && fieldErr ? (
-                        <Text style={styles.fieldError}>{fieldErr}</Text>
+                        <Text style={[styles.fieldError, { color: palette.dangerInk }]}>
+                          {fieldErr}
+                        </Text>
                       ) : null}
                     </View>
                   );
@@ -189,7 +214,7 @@ export function BulkReviewList({
 
       <PrimaryButton
         label={`${submitLabelPrefix} ${acceptedRows.length} Baris Disetujui`}
-        tone="asisten"
+        tone="accent"
         loading={saving}
         disabled={acceptedRows.length === 0 || invalidAcceptedCount > 0}
         onPress={() => onSubmit(acceptedRows)}
@@ -206,35 +231,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  summaryText: { fontSize: 12, fontWeight: '700', color: colors.label },
+  summaryText: { fontSize: 12, fontWeight: '700' },
   addRowButton: {
-    backgroundColor: '#EDE9FE',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  addRowText: { fontSize: 12, fontWeight: '700', color: '#6D28D9' },
-  scrollArea: { maxHeight: 360 },
+  addRowText: { fontSize: 12, fontWeight: '800' },
+  scrollArea: { maxHeight: 380 },
   scrollContent: { gap: 10, paddingBottom: 4 },
   rowCard: {
-    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 18,
+    padding: 14,
     gap: 10,
-  },
-  rowCardDenied: {
-    opacity: 0.55,
-    backgroundColor: '#F8FAFC',
-  },
-  rowCardInvalid: {
-    borderColor: colors.dangerBorder,
   },
   rowHeader: {
     flexDirection: 'row',
@@ -243,31 +257,23 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
-  rowTitle: { fontSize: 12, fontWeight: '800', color: colors.text },
+  rowTitle: { fontSize: 12, fontWeight: '800' },
   decisionGroup: { flexDirection: 'row', gap: 6 },
   decisionPill: {
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  decisionInactive: { backgroundColor: '#E2E8F0' },
-  acceptActive: { backgroundColor: colors.success },
-  denyActive: { backgroundColor: colors.danger },
-  decisionText: { fontSize: 11, fontWeight: '700', color: colors.label },
-  decisionTextActive: { color: '#FFFFFF' },
+  decisionText: { fontSize: 11, fontWeight: '800' },
   fieldsGrid: { gap: 8 },
   fieldItem: { gap: 4 },
-  fieldLabel: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  fieldLabel: { fontSize: 11, fontWeight: '600' },
   input: {
-    backgroundColor: colors.bg,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     fontSize: 13,
-    color: colors.text,
   },
-  inputError: { borderColor: colors.danger },
-  fieldError: { fontSize: 11, color: colors.dangerText, fontWeight: '600' },
+  fieldError: { fontSize: 11, fontWeight: '600' },
 });

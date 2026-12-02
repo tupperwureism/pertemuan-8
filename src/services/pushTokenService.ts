@@ -22,14 +22,16 @@ export type PushRegistrationResult =
 let cachedRegistration: { uid: string; result: PushRegistrationResult } | null = null;
 let inFlightRegistration: { uid: string; promise: Promise<PushRegistrationResult> } | null = null;
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+}
 
 function routeFromNotification(notification: Notifications.Notification): void {
   const data = notification.request.content.data ?? {};
@@ -55,6 +57,9 @@ function routeFromNotification(notification: Notifications.Notification): void {
 
 /** Memasang listener ketukan push dan menangani push yang membuka aplikasi dari keadaan tertutup. */
 export function subscribeNotificationNavigation(): () => void {
+  if (Platform.OS === 'web') {
+    return () => {};
+  }
   const lastResponse = Notifications.getLastNotificationResponse();
   if (lastResponse?.notification) {
     routeFromNotification(lastResponse.notification);

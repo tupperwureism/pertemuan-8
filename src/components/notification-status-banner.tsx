@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import type { PushRegistrationStatus } from '@/hooks/use-push-registration';
 
 export function NotificationStatusBanner({
@@ -13,26 +15,49 @@ export function NotificationStatusBanner({
   retry: () => void;
   openSettings: () => void;
 }) {
+  const { palette } = useThemeMode();
+
   if (status === 'registered' || status === 'checking') return null;
+  if (Platform.OS === 'web' && status === 'unsupported') return null;
 
   const canOpenSettings = status === 'denied' || status === 'blocked';
   const canRetry = status !== 'unsupported';
 
   return (
-    <View accessibilityRole="alert" style={styles.banner}>
+    <View
+      accessibilityRole="alert"
+      style={[
+        styles.banner,
+        {
+          backgroundColor: palette.warningBg,
+          borderColor: palette.warningBorder,
+        },
+      ]}
+    >
+      <View style={[styles.iconCircle, { backgroundColor: palette.surface }]}>
+        <MonolineIcon name="bell" size={16} color={palette.warningInk} animate />
+      </View>
       <View style={styles.copy}>
-        <Text style={styles.title}>Notifikasi belum aktif</Text>
-        <Text style={styles.message}>{message}</Text>
+        <Text style={[styles.title, { color: palette.warningInk }]}>Notifikasi belum aktif</Text>
+        <Text style={[styles.message, { color: palette.warningInk }]}>{message}</Text>
       </View>
       <View style={styles.actions}>
         {canOpenSettings ? (
-          <Pressable accessibilityRole="button" onPress={openSettings} style={styles.action}>
-            <Text style={styles.actionText}>Pengaturan</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openSettings}
+            style={[styles.action, { backgroundColor: palette.surface }]}
+          >
+            <Text style={[styles.actionText, { color: palette.ink }]}>Pengaturan</Text>
           </Pressable>
         ) : null}
         {canRetry ? (
-          <Pressable accessibilityRole="button" onPress={retry} style={styles.action}>
-            <Text style={styles.actionText}>Coba lagi</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={retry}
+            style={[styles.action, { backgroundColor: palette.surface }]}
+          >
+            <Text style={[styles.actionText, { color: palette.ink }]}>Coba lagi</Text>
           </Pressable>
         ) : null}
       </View>
@@ -42,21 +67,24 @@ export function NotificationStatusBanner({
 
 const styles = StyleSheet.create({
   banner: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    padding: 12,
-    borderRadius: 12,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#FDE68A',
-    backgroundColor: '#FFFBEB',
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
+  },
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   copy: { flex: 1, gap: 2 },
-  title: { color: '#92400E', fontSize: 12, fontWeight: '800' },
-  message: { color: '#A16207', fontSize: 11, lineHeight: 16 },
-  actions: { gap: 6, alignItems: 'stretch' },
-  action: { backgroundColor: '#FFFFFF', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 7 },
-  actionText: { color: '#92400E', fontSize: 10, fontWeight: '800' },
+  title: { fontSize: 13, fontWeight: '800' },
+  message: { fontSize: 12, lineHeight: 17 },
+  actions: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  action: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8 },
+  actionText: { fontSize: 11, fontWeight: '800' },
 });

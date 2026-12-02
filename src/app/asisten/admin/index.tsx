@@ -1,108 +1,173 @@
 import { router, type Href } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import {
-  colors,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  ScreenHeader,
-} from '@/components/screen-kit';
+import { EmptyState, ErrorState } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useVisibleClasses } from '@/hooks/use-firestore-data';
 import { getErrorMessage } from '@/services/authService';
-import type { ClassDoc } from '@/types/firebase';
 
 /** Daftar kelas yang menjadi tanggung jawab Asprak (baca-saja untuk konfigurasi kelas/lab). */
 export default function AdminClassesScreen() {
+  const { palette } = useThemeMode();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
+
   const { data: classes, loading, error, retry } = useVisibleClasses('asisten');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/jadwal' as Href));
-
-  const renderItem = ({ item }: { item: ClassDoc }) => (
-    <Pressable
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={() => router.push(`/asisten/admin/kelas/${item.id}` as Href)}
-    >
-      <View style={styles.kodeBadge}>
-        <Text style={styles.kodeBadgeText}>{item.kodeKelas}</Text>
-      </View>
-      <Text style={styles.cardTitle}>{item.nama}</Text>
-      <Text style={styles.cardSubtitle}>{item.mataPraktikum}</Text>
-      <Text style={styles.cardAction}>Kelola sesi &amp; lihat peserta</Text>
-    </Pressable>
-  );
-
-  const renderBody = () => {
-    if (loading) return <LoadingState label="Memuat kelas..." />;
-    if (error) return <ErrorState message={getErrorMessage(error)} onRetry={retry} />;
-    return (
-      <FlatList
-        data={classes ?? []}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <EmptyState
-            icon="0"
-            title="Belum ada kelas yang diampu"
-            subtitle="Penugasan kelas dan distribusi praktikan dilakukan oleh Aslab."
-          />
-        }
-      />
+  const filteredClasses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = classes ?? [];
+    if (!q) return list;
+    return list.filter(
+      (c) =>
+        c.nama.toLowerCase().includes(q) ||
+        c.kodeKelas.toLowerCase().includes(q) ||
+        c.mataPraktikum.toLowerCase().includes(q),
     );
-  };
+  }, [classes, searchQuery]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="Kelas Saya" onBack={goBack} />
+    <QuestShell
+      activeNav="kelas"
+      title="Kelas Saya"
+      subtitle="Kelola sesi praktikum pada kelas yang Anda ampu"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Cari nama kelas, kode, atau mata praktikum..."
+      roleOverride="asisten"
+    >
+      {loading ? (
+        <ListSkeleton label="Memuat daftar kelas Anda..." />
+      ) : error ? (
+        <View style={styles.centerWrap}>
+          <ErrorState message={getErrorMessage(error)} onRetry={retry} />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View
+            style={[
+              styles.infoCard,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.infoIconCircle, { backgroundColor: palette.accentSoftBg }]}>
+              <MonolineIcon name="classes" size={18} color={palette.accentSoftInk} />
+            </View>
+            <View style={styles.flex1}>
+              <Text style={[styles.infoTitle, { color: palette.ink }]}>Kewenangan Asprak</Text>
+              <Text style={[styles.infoSub, { color: palette.inkMuted }]}>
+                Konfigurasi laboratorium dan distribusi anggota dikelola Aslab. Di sini Anda dapat menambahkan sesi baru, mengubah jadwal, atau mengajukan penyesuaian jadwal kelas Anda.
+              </Text>
+            </View>
+          </View>
 
-      <View style={styles.infoBanner}>
-        <Text style={styles.infoBannerTitle}>Kewenangan Asprak</Text>
-        <Text style={styles.infoBannerSubtitle}>
-          Konfigurasi lab dan distribusi praktikan dikelola oleh Aslab. Anda dapat mengelola jadwal dan sesi pada kelas yang Anda ampu.
-        </Text>
-      </View>
+          {filteredClasses.length === 0 ? (
+            <EmptyState
+              icon="inbox"
+              title={
+                (classes ?? []).length === 0
+                  ? 'Belum ada kelas yang diampu'
+                  : 'Kelas tidak ditemukan'
+              }
+              subtitle={
+                (classes ?? []).length === 0
+                  ? 'Penugasan kelas dan distribusi praktikan dilakukan oleh Aslab.'
+                  : 'Coba ubah kata kunci pencarian.'
+              }
+            />
+          ) : (
+            <View style={[styles.grid, isWide && styles.gridWide]}>
+              {filteredClasses.map((item) => (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/asisten/admin/kelas/${item.id}` as Href)}
+                  style={({ pressed }) => [
+                    styles.card,
+                    isWide && styles.cardWide,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.cardTopRow}>
+                    <View style={[styles.codeBadge, { backgroundColor: palette.accentSoftBg }]}>
+                      <Text style={[styles.codeBadgeText, { color: palette.accentSoftInk }]}>
+                        {item.kodeKelas}
+                      </Text>
+                    </View>
+                    <MonolineIcon name="chevronRight" size={16} color={palette.inkMuted} />
+                  </View>
 
-      {renderBody()}
-    </SafeAreaView>
+                  <Text style={[styles.cardTitle, { color: palette.ink }]}>{item.nama}</Text>
+                  <Text style={[styles.cardSub, { color: palette.inkMuted }]}>
+                    {item.mataPraktikum}
+                  </Text>
+
+                  <View style={[styles.actionStrip, { backgroundColor: palette.surfaceSubtle }]}>
+                    <Text style={[styles.actionStripText, { color: palette.ink }]}>
+                      Kelola sesi &amp; lihat peserta
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: 16, gap: 12, flexGrow: 1 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  content: { padding: 14, paddingBottom: 32, gap: 14 },
+  infoCard: {
+    borderRadius: 22,
+    borderWidth: 1,
     padding: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  infoIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flex1: { flex: 1, gap: 2 },
+  infoTitle: { fontSize: 15, fontWeight: '800' },
+  infoSub: { fontSize: 12, lineHeight: 18 },
+  grid: { gap: 12 },
+  gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  card: {
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: 6,
+    padding: 18,
+    gap: 10,
   },
-  cardPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
-  kodeBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EDE9FE',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  cardWide: { width: '48.5%' },
+  cardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  kodeBadgeText: { fontSize: 12, fontWeight: '800', color: '#5B21B6' },
-  cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  cardSubtitle: { fontSize: 13, color: '#475569' },
-  cardAction: { fontSize: 13, fontWeight: '700', color: colors.asisten, marginTop: 4 },
-  infoBanner: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    backgroundColor: '#F5F3FF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    gap: 4,
+  codeBadge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  codeBadgeText: { fontSize: 12, fontWeight: '800' },
+  cardTitle: { fontSize: 17, fontWeight: '800' },
+  cardSub: { fontSize: 13 },
+  actionStrip: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 4,
   },
-  infoBannerTitle: { fontSize: 14, fontWeight: '800', color: '#5B21B6' },
-  infoBannerSubtitle: { fontSize: 12, color: '#334155', lineHeight: 18 },
+  actionStripText: { fontSize: 12, fontWeight: '700' },
+  pressed: { opacity: 0.85 },
 });

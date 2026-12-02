@@ -1,11 +1,13 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { LabInfoSheet } from '@/components/map/lab-info-sheet';
 import { LabMap } from '@/components/map/lab-map';
-import { ErrorState, LoadingState, ScreenHeader } from '@/components/screen-kit';
+import { ErrorState } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { MapSkeleton } from '@/components/ui/skeleton-preview';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useDeviceLocation } from '@/hooks/use-device-location';
 import { useLabs } from '@/hooks/use-firestore-data';
 import { distanceMeters } from '@/lib/geo';
@@ -13,6 +15,10 @@ import { getErrorMessage } from '@/services/authService';
 import type { LabDoc } from '@/types/firebase';
 
 export default function PetaLabScreen() {
+  const { palette } = useThemeMode();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
+
   const labsState = useLabs();
   const location = useDeviceLocation({ watch: true });
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
@@ -33,123 +39,148 @@ export default function PetaLabScreen() {
 
   const handleSelectLab = (lab: LabDoc | null) => setSelectedLabId(lab?.id ?? null);
 
-  if (labsState.loading) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title="Peta Laboratorium" onBack={() => router.back()} />
-        <LoadingState label="Memuat lokasi laboratorium..." />
-      </SafeAreaView>
-    );
-  }
-
-  if (labsState.error) {
-    return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title="Peta Laboratorium" onBack={() => router.back()} />
-        <ErrorState message={getErrorMessage(labsState.error)} onRetry={labsState.retry} />
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="Peta Laboratorium" onBack={() => router.back()} />
-      <View style={styles.mapContainer}>
-        <LabMap
-          labs={labs}
-          userFix={location.fix}
-          selectedLabId={selectedLabId}
-          onSelectLab={handleSelectLab}
-        />
-
-        {labs.length === 0 ? (
-          <View
-            style={[
-              styles.emptyBanner,
-              location.status !== 'ready' ? styles.emptyBannerBelowLocation : null,
-            ]}
-          >
-            <Text style={styles.emptyTitle}>Belum ada laboratorium</Text>
-            <Text style={styles.emptyText}>Aslab dapat menambahkannya melalui menu Kelola Laboratorium.</Text>
-          </View>
-        ) : null}
-
-        {location.status === 'requesting' ? (
-          <View style={styles.locationBanner}>
-            <Text style={styles.locationTitle}>Mencari posisi Anda...</Text>
-            <Text style={styles.locationText}>Peta laboratorium tetap dapat digunakan.</Text>
-          </View>
-        ) : null}
-
-        {location.status === 'error' && location.error ? (
-          <View accessibilityRole="alert" style={[styles.locationBanner, styles.locationError]}>
-            <Text style={styles.locationErrorTitle}>Posisi Anda tidak tersedia</Text>
-            <Text style={styles.locationErrorText}>{location.error.message}</Text>
-            <View style={styles.locationActions}>
-              <Pressable accessibilityRole="button" onPress={location.refresh} style={styles.retryButton}>
-                <Text style={styles.retryButtonText}>Coba lagi</Text>
-              </Pressable>
-              {location.error.reason === 'PERMISSION_BLOCKED' ? (
-                <Pressable accessibilityRole="button" onPress={location.openSettings} style={styles.settingsButton}>
-                  <Text style={styles.settingsButtonText}>Buka pengaturan</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-
-        {selectedLab ? (
-          <LabInfoSheet
-            lab={selectedLab}
-            distanceMeter={selectedDistance}
-            onClose={() => setSelectedLabId(null)}
+    <QuestShell
+      activeNav="peta"
+      title="Peta Laboratorium"
+      subtitle={`${labs.length} titik laboratorium terdaftar`}
+    >
+      {labsState.loading ? (
+        <MapSkeleton label="Memuat lokasi laboratorium..." />
+      ) : labsState.error ? (
+        <View style={styles.centerWrap}>
+          <ErrorState message={getErrorMessage(labsState.error)} onRetry={labsState.retry} />
+        </View>
+      ) : (
+        <View
+          style={[
+            styles.mapContainer,
+            isWide && styles.mapContainerWide,
+            { borderColor: palette.border, backgroundColor: palette.surface },
+          ]}
+        >
+          <LabMap
+            labs={labs}
+            userFix={location.fix}
+            selectedLabId={selectedLabId}
+            onSelectLab={handleSelectLab}
           />
-        ) : null}
-      </View>
-    </SafeAreaView>
+
+          {labs.length === 0 ? (
+            <View
+              style={[
+                styles.floatingBanner,
+                location.status !== 'ready' ? styles.floatingBannerOffset : null,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.bannerTitle, { color: palette.ink }]}>
+                Belum ada laboratorium
+              </Text>
+              <Text style={[styles.bannerText, { color: palette.inkMuted }]}>
+                Aslab dapat menambahkan titik lokasi lab lewat menu Kelola Lab.
+              </Text>
+            </View>
+          ) : null}
+
+          {location.status === 'requesting' ? (
+            <View
+              style={[
+                styles.floatingBanner,
+                styles.bannerRow,
+                { backgroundColor: palette.infoBg, borderColor: palette.infoBorder },
+              ]}
+            >
+              <MonolineIcon name="radar" size={18} color={palette.infoInk} animate />
+              <View style={styles.flex1}>
+                <Text style={[styles.bannerTitle, { color: palette.infoInk }]}>
+                  Mencari posisi Anda...
+                </Text>
+                <Text style={[styles.bannerText, { color: palette.infoInk }]}>
+                  Peta laboratorium tetap dapat dijelajahi.
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {location.status === 'error' && location.error ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.floatingBanner,
+                { backgroundColor: palette.warningBg, borderColor: palette.warningBorder },
+              ]}
+            >
+              <Text style={[styles.bannerTitle, { color: palette.warningInk }]}>
+                Posisi Anda tidak tersedia
+              </Text>
+              <Text style={[styles.bannerText, { color: palette.warningInk }]}>
+                {location.error.message}
+              </Text>
+              <View style={styles.bannerActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={location.refresh}
+                  style={[styles.actionPill, { backgroundColor: palette.primaryBg }]}
+                >
+                  <Text style={[styles.actionPillText, { color: palette.primaryInk }]}>
+                    Coba lagi
+                  </Text>
+                </Pressable>
+                {location.error.reason === 'PERMISSION_BLOCKED' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={location.openSettings}
+                    style={[styles.actionPill, { backgroundColor: palette.surface }]}
+                  >
+                    <Text style={[styles.actionPillText, { color: palette.ink }]}>
+                      Buka pengaturan
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {selectedLab ? (
+            <LabInfoSheet
+              lab={selectedLab}
+              distanceMeter={selectedDistance}
+              onClose={() => setSelectedLabId(null)}
+            />
+          ) : null}
+        </View>
+      )}
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F8FAFC' },
+  centerWrap: { flex: 1, justifyContent: 'center' },
   mapContainer: { flex: 1, overflow: 'hidden' },
-  emptyBanner: {
+  mapContainerWide: {
+    margin: 6,
+    borderRadius: 24,
+    borderWidth: 1,
+  },
+  floatingBanner: {
     position: 'absolute',
     left: 16,
     right: 16,
     top: 16,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    maxWidth: 420,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 14,
+    padding: 13,
     gap: 4,
-    elevation: 3,
+    elevation: 4,
   },
-  emptyTitle: { color: '#0F172A', fontSize: 14, fontWeight: '800' },
-  emptyText: { color: '#64748B', fontSize: 12, lineHeight: 17 },
-  emptyBannerBelowLocation: { top: 145 },
-  locationBanner: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    top: 16,
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    gap: 4,
-    elevation: 3,
-  },
-  locationTitle: { color: '#1E40AF', fontSize: 13, fontWeight: '800' },
-  locationText: { color: '#1D4ED8', fontSize: 11 },
-  locationError: { backgroundColor: '#FFF7ED', borderColor: '#FDBA74' },
-  locationErrorTitle: { color: '#9A3412', fontSize: 13, fontWeight: '800' },
-  locationErrorText: { color: '#9A3412', fontSize: 11, lineHeight: 16 },
-  locationActions: { flexDirection: 'row', gap: 8, marginTop: 5 },
-  retryButton: { backgroundColor: '#EA580C', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8 },
-  retryButtonText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
-  settingsButton: { backgroundColor: '#FFFFFF', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 8 },
-  settingsButtonText: { color: '#9A3412', fontSize: 11, fontWeight: '800' },
+  floatingBannerOffset: { top: 120 },
+  bannerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  flex1: { flex: 1 },
+  bannerTitle: { fontSize: 13, fontWeight: '800' },
+  bannerText: { fontSize: 12, lineHeight: 17 },
+  bannerActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  actionPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  actionPillText: { fontSize: 11, fontWeight: '800' },
 });

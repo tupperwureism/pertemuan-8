@@ -18,6 +18,12 @@ export type UserRole = 'praktikan' | 'asisten' | 'aslab';
 export type SessionStatus = 'BELUM_DIBUKA' | 'DIBUKA' | 'DITUTUP';
 export type PermissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type AiStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED';
+export type PermissionCategory =
+  | 'SAKIT'
+  | 'KELUARGA'
+  | 'AKADEMIK'
+  | 'TRANSPORTASI'
+  | 'LAINNYA';
 export type AttendanceTimeliness = 'TEPAT_WAKTU' | 'TERLAMBAT';
 export type FineStatus = 'UNPAID' | 'PAID';
 export type PaymentStatus = 'pending' | 'success' | 'failed';
@@ -114,6 +120,9 @@ export interface PermissionDoc {
   aiStatus: AiStatus;
   aiLabel: string | null;
   aiConfidence: number | null;
+  /** Kategori berbasis kata kunci; opsional agar dokumen izin lama tetap kompatibel. */
+  permissionCategory?: PermissionCategory | null;
+  categoryMethod?: 'rule-based' | null;
   status: PermissionStatus;
   reviewedBy: string | null;
   reviewedAt: ServerTimestamp;

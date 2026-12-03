@@ -147,6 +147,8 @@ beforeEach(async () => {
       aiStatus: 'PENDING',
       aiLabel: null,
       aiConfidence: null,
+      permissionCategory: 'SAKIT',
+      categoryMethod: 'rule-based',
       status: 'PENDING',
       reviewedBy: null,
       reviewedAt: null,
@@ -314,7 +316,7 @@ describe('izin', () => {
   it('praktikan A membaca izin sendiri dan mengisi hasil AI', async () => {
     await assertSucceeds(getDoc(permissionRef(praktikanA())));
     await assertSucceeds(updateDoc(permissionRef(praktikanA()), {
-      aiStatus: 'SUCCEEDED', aiLabel: 'sakit', aiConfidence: 0.9, updatedAt: serverTimestamp(),
+      aiStatus: 'SUCCEEDED', aiLabel: 'negatif', aiConfidence: 0.9, updatedAt: serverTimestamp(),
     }));
   });
   it('praktikan tidak bisa memutus izin sendiri', async () => {
@@ -339,11 +341,22 @@ describe('izin', () => {
     const base = {
       sessionId: CLOSED_SESSION, classId: CLASS_ID, praktikanUid: 'prkA', alasan: 'Keluarga',
       aiStatus: 'PENDING', aiLabel: null, aiConfidence: null, status: 'PENDING',
+      permissionCategory: 'KELUARGA', categoryMethod: 'rule-based',
       reviewedBy: null, reviewedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     };
     const ref = doc(praktikanA(), 'permissions', `${CLOSED_SESSION}_prkA`);
     await assertFails(setDoc(ref, { ...base, status: 'APPROVED' }));
+    await assertFails(setDoc(ref, { ...base, permissionCategory: 'POSITIF' }));
+    await assertFails(setDoc(ref, { ...base, categoryMethod: 'model-ai' }));
     await assertSucceeds(setDoc(ref, base));
+  });
+  it('client lama tanpa field kategori tetap dapat membuat izin', async () => {
+    const ref = doc(praktikanA(), 'permissions', `${CLOSED_SESSION}_prkA`);
+    await assertSucceeds(setDoc(ref, {
+      sessionId: CLOSED_SESSION, classId: CLASS_ID, praktikanUid: 'prkA', alasan: 'Keperluan pribadi',
+      aiStatus: 'PENDING', aiLabel: null, aiConfidence: null, status: 'PENDING',
+      reviewedBy: null, reviewedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
   });
   it('praktikan yang sudah presensi tidak dapat mengajukan izin pada sesi yang sama', async () => {
     await setDoc(doc(praktikanB(), 'attendances', `${OPEN_SESSION}_prkB`), {
@@ -352,6 +365,7 @@ describe('izin', () => {
     await assertFails(setDoc(doc(praktikanB(), 'permissions', `${OPEN_SESSION}_prkB`), {
       sessionId: OPEN_SESSION, classId: CLASS_ID, praktikanUid: 'prkB', alasan: 'Sakit',
       aiStatus: 'PENDING', aiLabel: null, aiConfidence: null, status: 'PENDING',
+      permissionCategory: 'SAKIT', categoryMethod: 'rule-based',
       reviewedBy: null, reviewedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     }));
   });

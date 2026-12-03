@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { ListSkeleton } from '@/components/ui/skeleton-preview';
 import { FontFamilies } from '@/constants/theme';
@@ -216,6 +217,7 @@ export default function PraktikanPermissionListScreen() {
                     </View>
 
                     <SentimentResultCard result={sentimentResult} />
+                    <PermissionCategoryCard category={item.permissionCategory} />
 
                     {item.status === 'PENDING' && !sentimentResult ? (
                       <Text style={[styles.hintText, { color: palette.inkMuted }]}>

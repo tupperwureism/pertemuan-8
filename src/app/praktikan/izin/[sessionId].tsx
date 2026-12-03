@@ -13,6 +13,8 @@ import {
 
 import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
+import { classifyPermissionCategory } from '@/ai/permission-category';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
 import { FontFamilies } from '@/constants/theme';
@@ -309,6 +311,7 @@ function PraktikanPermissionFormContent({ sessionId }: { sessionId: string }) {
                 <SentimentResultCard
                   result={aiResult ?? toSentimentResultFromDoc(existingPermission)}
                 />
+                <PermissionCategoryCard category={existingPermission.permissionCategory} />
 
                 {existingPermission.status === 'PENDING' &&
                 !aiResult &&
@@ -404,6 +407,13 @@ function PraktikanPermissionFormContent({ sessionId }: { sessionId: string }) {
                 />
 
                 <SentimentResultCard result={aiResult} />
+                <PermissionCategoryCard
+                  category={
+                    alasan.trim().length >= 3
+                      ? classifyPermissionCategory(alasan).category
+                      : null
+                  }
+                />
 
                 <PrimaryButton
                   label="Kirim Pengajuan Izin"

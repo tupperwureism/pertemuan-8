@@ -10,6 +10,7 @@ import {
   PrimaryButton,
 } from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
 import { FontFamilies } from '@/constants/theme';
@@ -263,6 +264,7 @@ function AsistenPermissionDetailContent({ permissionId }: { permissionId: string
             Ringkasan AI: {getSentimentSummaryText(permission)} (pendukung, keputusan tetap dilakukan Asprak).
           </Text>
           <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+          <PermissionCategoryCard category={permission.permissionCategory} />
         </View>
 
         {isPending ? (

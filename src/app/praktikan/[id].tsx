@@ -12,6 +12,7 @@ import {
 
 import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
+import PermissionCategoryCard from '@/components/PermissionCategoryCard';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
@@ -426,6 +427,7 @@ function PraktikanSessionDetailContent({ sessionId }: { sessionId: string }) {
                 </View>
 
                 <SentimentResultCard result={toSentimentResultFromDoc(permission)} />
+                <PermissionCategoryCard category={permission.permissionCategory} />
 
                 <PrimaryButton
                   label="Lihat Semua Status Izin"

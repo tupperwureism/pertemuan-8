@@ -1,19 +1,15 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { EmptyState, ErrorBanner, PrimaryButton } from '@/components/screen-kit';
 import SentimentResultCard from '@/components/SentimentResultCard';
 import PermissionCategoryCard from '@/components/PermissionCategoryCard';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { getClassById } from '@/services/attendanceService';
 import { getErrorMessage } from '@/services/authService';
 import {
@@ -32,15 +28,6 @@ import type {
   SessionDoc,
 } from '@/types/firebase';
 
-const STATUS_BADGE: Record<
-  PermissionStatus,
-  { label: string; background: string; color: string }
-> = {
-  PENDING: { label: 'Menunggu pemeriksaan', background: '#FEF3C7', color: '#92400E' },
-  APPROVED: { label: 'Diterima', background: '#DCFCE7', color: '#166534' },
-  REJECTED: { label: 'Ditolak', background: '#FEE2E2', color: '#991B1B' },
-};
-
 function formatTime(ts: FirestoreTimestamp | null | undefined): string {
   if (!ts) return 'Baru saja';
   return `${new Intl.DateTimeFormat('id-ID', {
@@ -55,18 +42,18 @@ function formatTime(ts: FirestoreTimestamp | null | undefined): string {
 
 export default function PraktikanPermissionListScreen() {
   const { uid, status: authStatus } = useAuth();
+  const { palette } = useThemeMode();
 
   const [permissions, setPermissions] = useState<PermissionDocWithMeta[]>([]);
   const [sessionMap, setSessionMap] = useState<Record<string, SessionDoc>>({});
   const [classMap, setClassMap] = useState<Record<string, ClassDoc>>({});
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!uid) {
-      return;
-    }
+    if (!uid) return;
 
     const unsubPermissions = subscribePermissionsForUser(
       uid,
@@ -101,9 +88,7 @@ export default function PraktikanPermissionListScreen() {
   useEffect(() => {
     if (!uid || permissions.length === 0) return;
     let cancelled = false;
-    const uniqueClassIds = Array.from(
-      new Set(permissions.map((p) => p.classId).filter(Boolean)),
-    );
+    const uniqueClassIds = Array.from(new Set(permissions.map((p) => p.classId).filter(Boolean)));
 
     void Promise.all(
       uniqueClassIds.map(async (cid) => {
@@ -135,264 +120,183 @@ export default function PraktikanPermissionListScreen() {
     }
   };
 
+  const filteredPermissions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return permissions;
+    return permissions.filter((item) => {
+      const sess = sessionMap[item.sessionId];
+      const cls = classMap[item.classId];
+      const hay = `${cls?.mataPraktikum ?? ''} ${sess?.judul ?? ''} ${item.alasan}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [classMap, permissions, searchQuery, sessionMap]);
+
+  const statusTone: Record<PermissionStatus, { label: string; bg: string; ink: string }> = {
+    PENDING: { label: 'Menunggu pemeriksaan', bg: palette.warningBg, ink: palette.warningInk },
+    APPROVED: { label: 'Diterima', bg: palette.successBg, ink: palette.successInk },
+    REJECTED: { label: 'Ditolak', bg: palette.dangerBg, ink: palette.dangerInk },
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.topBar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/jadwal'))}
-            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Text style={styles.backButtonText}>‹</Text>
-          </Pressable>
-          <View style={styles.topBarCopy}>
-            <Text style={styles.eyebrow}>MODUL PRAKTIKAN</Text>
-            <Text style={styles.pageTitle}>Riwayat & status izin</Text>
-          </View>
-        </View>
+    <QuestShell
+      activeNav="izin"
+      title="Pengajuan Izin Saya"
+      subtitle="Status persetujuan izin ketidakhadiran"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Cari alasan atau nama sesi..."
+      roleOverride="praktikan"
+    >
+      {authStatus === 'loading' || (Boolean(uid) && loading) ? (
+        <ListSkeleton label="Memuat daftar pengajuan izin..." />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {errorMessage ? <ErrorBanner message={errorMessage} /> : null}
 
-        {errorMessage ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>Gagal memuat data izin</Text>
-            <Text style={styles.errorText}>{errorMessage}</Text>
-          </View>
-        ) : null}
+          {filteredPermissions.length === 0 ? (
+            <EmptyState
+              icon="inbox"
+              title={
+                permissions.length === 0
+                  ? 'Belum ada pengajuan izin'
+                  : 'Pengajuan izin tidak ditemukan'
+              }
+              subtitle={
+                permissions.length === 0
+                  ? 'Buka detail sesi pada halaman Jadwal jika Anda berhalangan hadir untuk mengajukan izin.'
+                  : 'Ubah kata kunci pencarian.'
+              }
+              action={
+                permissions.length === 0 ? (
+                  <PrimaryButton
+                    label="Buka Jadwal Praktikum"
+                    onPress={() => router.replace('/jadwal' as Href)}
+                  />
+                ) : undefined
+              }
+            />
+          ) : (
+            <View style={styles.list}>
+              {filteredPermissions.map((item) => {
+                const sess = sessionMap[item.sessionId];
+                const cls = classMap[item.classId];
+                const title = cls
+                  ? `${cls.mataPraktikum}${sess ? ` - ${sess.judul}` : ''}`
+                  : (sess?.judul ?? `Sesi ${item.sessionId}`);
+                const kelasCode = cls?.kodeKelas ?? cls?.nama ?? item.classId;
+                const badge = statusTone[item.status];
+                const sentimentResult = toSentimentResultFromDoc(item);
 
-        {authStatus === 'loading' || (Boolean(uid) && loading) ? (
-          <View style={styles.loadingCard}>
-            <ActivityIndicator size="large" color="#2563EB" />
-            <Text style={styles.loadingText}>Memuat daftar pengajuan izin...</Text>
-          </View>
-        ) : !uid ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Anda belum login</Text>
-            <Text style={styles.emptyText}>
-              Silakan login dengan akun praktikan untuk memantau status pengajuan izin secara real-time, atau uji form analisis sentimen pada sesi sampel.
-            </Text>
-            <Pressable
-              style={styles.primaryButton}
-              onPress={() => router.push('/praktikan/izin/sesi-1' as never)}>
-              <Text style={styles.primaryButtonText}>Uji Form Izin & Sentimen AI</Text>
-            </Pressable>
-          </View>
-        ) : permissions.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Belum ada pengajuan izin</Text>
-            <Text style={styles.emptyText}>
-              Anda belum pernah mengajukan izin ketidakhadiran. Buka detail sesi praktikum dari halaman jadwal untuk mengajukan izin.
-            </Text>
-            <Pressable
-              style={styles.primaryButton}
-              onPress={() => router.replace('/jadwal')}>
-              <Text style={styles.primaryButtonText}>Lihat Jadwal Praktikum</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View style={styles.list}>
-            {permissions.map((item) => {
-              const sess = sessionMap[item.sessionId];
-              const cls = classMap[item.classId];
-              const title = cls
-                ? `${cls.mataPraktikum}${sess ? ` - ${sess.judul}` : ''}`
-                : (sess?.judul ?? `Sesi ${item.sessionId}`);
-              const kelasCode = cls?.kodeKelas ?? cls?.nama ?? item.classId;
-              const badge = STATUS_BADGE[item.status];
-
-              return (
-                <View key={item.id} style={styles.card}>
-                  <View style={styles.cardHeader}>
-                    <View style={styles.cardTitleGroup}>
-                      <Text style={styles.cardMeta}>
-                        {kelasCode} · {item.sessionId.toUpperCase()}
-                      </Text>
-                      <Text style={styles.cardTitle}>{title}</Text>
+                return (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.card,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    <View style={styles.cardHeader}>
+                      <View style={styles.flex1}>
+                        <Text style={[styles.cardMeta, { color: palette.inkMuted }]}>
+                          Kelas {kelasCode}
+                        </Text>
+                        <Text style={[styles.cardTitle, { color: palette.ink }]}>{title}</Text>
+                      </View>
+                      <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.badgeText, { color: badge.ink }]}>{badge.label}</Text>
+                      </View>
                     </View>
-                    <View style={[styles.statusBadge, { backgroundColor: badge.background }]}>
-                      <Text style={[styles.statusBadgeText, { color: badge.color }]}>
-                        {badge.label}
+
+                    <View style={[styles.reasonBox, { backgroundColor: palette.surfaceSubtle }]}>
+                      <Text style={[styles.reasonLabel, { color: palette.inkMuted }]}>
+                        Alasan Izin
+                      </Text>
+                      <Text style={[styles.reasonValue, { color: palette.ink }]}>
+                        {item.alasan}
                       </Text>
                     </View>
-                  </View>
 
-                  <View style={styles.reasonContainer}>
-                    <Text style={styles.reasonLabel}>Alasan Izin:</Text>
-                    <Text style={styles.reasonValue}>{item.alasan}</Text>
-                  </View>
+                    <SentimentResultCard result={sentimentResult} />
+                    <PermissionCategoryCard category={item.permissionCategory} />
 
-                  <SentimentResultCard result={toSentimentResultFromDoc(item)} />
-                  <PermissionCategoryCard category={item.permissionCategory} />
-
-                  {item.status === 'PENDING' && !toSentimentResultFromDoc(item) ? (
-                    <Text style={styles.aiHintText}>
-                      Analisis sentimen AI belum tersimpan. Anda dapat menjalankannya ulang di bawah ini.
-                    </Text>
-                  ) : null}
-
-                  {isUnknownVocabularyAi(item) ? (
-                    <Text style={styles.aiHintText}>
-                      Kata-kata pada alasan belum terdapat pada kosakata model sentimen lokal. Pengajuan tetap dapat diperiksa asisten.
-                    </Text>
-                  ) : null}
-
-                  {canRetryPermissionAi(item) ? (
-                    <Pressable
-                      style={styles.retryButton}
-                      onPress={() => handleRetry(item)}
-                      disabled={retryingId === item.id}>
-                      {retryingId === item.id ? (
-                        <ActivityIndicator color="#1D4ED8" />
-                      ) : (
-                        <Text style={styles.retryButtonText}>Coba Analisis Sentimen Lagi</Text>
-                      )}
-                    </Pressable>
-                  ) : null}
-
-                  <View style={styles.cardFooter}>
-                    <Text style={styles.footerTime}>
-                      Diajukan: {formatTime(item.createdAt)}
-                    </Text>
-                    {item.reviewedAt ? (
-                      <Text style={styles.footerTime}>
-                        Diperiksa: {formatTime(item.reviewedAt)}
+                    {item.status === 'PENDING' && !sentimentResult ? (
+                      <Text style={[styles.hintText, { color: palette.inkMuted }]}>
+                        Analisis sentimen AI belum tersimpan. Anda dapat menjalankannya ulang.
                       </Text>
                     ) : null}
+
+                    {isUnknownVocabularyAi(item) ? (
+                      <Text style={[styles.hintText, { color: palette.inkMuted }]}>
+                        Kata pada alasan belum dikenali kosakata model lokal. Pengajuan tetap diperiksa asisten.
+                      </Text>
+                    ) : null}
+
+                    {canRetryPermissionAi(item) ? (
+                      <PrimaryButton
+                        label="Coba Analisis Sentimen Lagi"
+                        tone="neutral"
+                        loading={retryingId === item.id}
+                        onPress={() => void handleRetry(item)}
+                      />
+                    ) : null}
+
+                    <View style={[styles.footerRow, { borderTopColor: palette.border }]}>
+                      <Text style={[styles.footerTime, { color: palette.inkMuted }]}>
+                        Diajukan: {formatTime(item.createdAt)}
+                      </Text>
+                      {item.reviewedAt ? (
+                        <Text style={[styles.footerTime, { color: palette.inkMuted }]}>
+                          Diperiksa: {formatTime(item.reviewedAt)}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+      )}
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
-  content: {
-    alignSelf: 'center',
-    gap: 16,
-    maxWidth: 720,
-    paddingBottom: 40,
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    width: '100%',
-  },
-  topBar: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  backButton: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E4E7EC',
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 48,
-    justifyContent: 'center',
-    width: 48,
-  },
-  backButtonText: { color: '#17233C', fontSize: 34, lineHeight: 36, marginTop: -3 },
-  topBarCopy: { flex: 1 },
-  eyebrow: { color: '#667085', fontSize: 11, fontWeight: '700', letterSpacing: 1.3 },
-  pageTitle: { color: '#101828', fontSize: 24, fontWeight: '800', marginTop: 2 },
-  errorCard: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-  },
-  errorTitle: { color: '#991B1B', fontSize: 13, fontWeight: '800' },
-  errorText: { color: '#7F1D1D', fontSize: 12, lineHeight: 18, marginTop: 4 },
-  loadingCard: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E4E7EC',
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 12,
-    paddingVertical: 40,
-  },
-  loadingText: { color: '#475569', fontSize: 13, fontWeight: '600' },
-  emptyCard: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
-    borderRadius: 20,
-    borderStyle: 'dashed',
-    borderWidth: 1,
-    gap: 10,
-    padding: 28,
-  },
-  emptyTitle: { color: '#0F172A', fontSize: 18, fontWeight: '800', textAlign: 'center' },
-  emptyText: { color: '#64748B', fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  primaryButton: {
-    alignItems: 'center',
-    backgroundColor: '#2563EB',
-    borderRadius: 12,
-    justifyContent: 'center',
-    marginTop: 8,
-    minHeight: 46,
-    paddingHorizontal: 18,
-  },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  list: { gap: 14 },
+  content: { padding: 14, paddingBottom: 32, gap: 14 },
+  list: { gap: 12 },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
-    gap: 12,
     padding: 18,
+    gap: 12,
   },
   cardHeader: {
-    alignItems: 'flex-start',
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
   },
-  cardTitleGroup: { flex: 1, gap: 3 },
-  cardMeta: { color: '#64748B', fontSize: 11, fontWeight: '700' },
-  cardTitle: { color: '#0F172A', fontSize: 16, fontWeight: '800', lineHeight: 22 },
-  statusBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-  },
-  statusBadgeText: { fontSize: 11, fontWeight: '800' },
-  reasonContainer: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 4,
-    padding: 12,
-  },
-  reasonLabel: { color: '#64748B', fontSize: 11, fontWeight: '700' },
-  reasonValue: { color: '#0F172A', fontSize: 14, lineHeight: 20 },
-  retryButton: {
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: 'center',
-    minHeight: 42,
-    paddingHorizontal: 14,
-  },
-  retryButtonText: { color: '#1D4ED8', fontSize: 13, fontWeight: '800' },
-  aiHintText: { color: '#64748B', fontSize: 12, lineHeight: 18 },
-  cardFooter: {
-    borderTopColor: '#F1F5F9',
+  flex1: { flex: 1, minWidth: 180, gap: 3 },
+  cardMeta: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17, lineHeight: 23 },
+  badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  reasonBox: { borderRadius: 16, padding: 14, gap: 4 },
+  reasonLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  reasonValue: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 20 },
+  hintText: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  footerRow: {
     borderTopWidth: 1,
+    paddingTop: 10,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
     justifyContent: 'space-between',
-    paddingTop: 10,
+    gap: 8,
   },
-  footerTime: { color: '#64748B', fontSize: 11, fontWeight: '600' },
-  pressed: { opacity: 0.72 },
+  footerTime: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
 });
-

@@ -1,0 +1,9 @@
+Typography Attribution (SIL Open Font License 1.1)
+
+- Newsreader (Medium 500, SemiBold 600, 16pt optical size)
+  Designed by Production Type (https://fonts.google.com/specimen/Newsreader)
+  Licensed under the SIL Open Font License, Version 1.1.
+
+- Instrument Sans (Regular 400, Medium 500, SemiBold 600)
+  Designed by Instrument and Rodrigo Fuenzalida (https://fonts.google.com/specimen/Instrument+Sans)
+  Licensed under the SIL Open Font License, Version 1.1.

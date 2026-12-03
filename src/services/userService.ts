@@ -22,15 +22,23 @@ export interface NewUserProfileInput {
 }
 
 /**
+ * Membersihkan spasi berlebih, tab, dan pemisah baris pada teks satu baris
+ * agar React Native Web (`whiteSpace: 'pre-wrap'`) tidak merender celah lebar.
+ */
+export function normalizeInlineText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
+/**
  * Membuat users/{uid}. Role SELALU 'praktikan': registrasi publik tidak boleh memilih role,
  * dan Security Rules menolak create dengan role lain. Role asisten diprovisikan PM lewat Console.
  */
 export async function createUserProfile(input: NewUserProfileInput): Promise<void> {
   await setDoc(userRef(input.uid), {
     uid: input.uid,
-    email: input.email,
-    nama: input.nama.trim(),
-    nomorInduk: input.nomorInduk.trim(),
+    email: input.email.trim(),
+    nama: normalizeInlineText(input.nama),
+    nomorInduk: normalizeInlineText(input.nomorInduk),
     role: 'praktikan',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -47,7 +55,9 @@ export function toUserDoc(id: string, data: Record<string, unknown>): UserDoc {
   return {
     ...(rest as Omit<UserDoc, 'id' | 'nomorInduk'>),
     id,
-    nomorInduk: (data.nomorInduk as string | undefined) ?? (nim as string | undefined) ?? '',
+    email: typeof data.email === 'string' ? data.email.trim() : '',
+    nama: normalizeInlineText(data.nama),
+    nomorInduk: normalizeInlineText(data.nomorInduk) || normalizeInlineText(nim),
     createdAt: (data.createdAt as UserDoc['createdAt']) ?? null,
     updatedAt: (data.updatedAt as UserDoc['updatedAt']) ?? null,
   };

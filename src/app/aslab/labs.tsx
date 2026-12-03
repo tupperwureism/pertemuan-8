@@ -1,30 +1,31 @@
-import { router, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  FlatList,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BulkReviewList } from '@/components/aslab/bulk-review-list';
 import {
-  colors,
   ConfirmSheet,
   EmptyState,
   ErrorBanner,
   ErrorState,
   FormField,
   FormSheet,
-  LoadingState,
   PrimaryButton,
-  ScreenHeader,
 } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useSubscription } from '@/hooks/use-subscription';
 import {
   downloadOrShareCsvTemplate,
@@ -67,6 +68,10 @@ function parseDecimal(raw: string): number {
 
 /** Manajemen laboratorium Aslab (SRS-32): Single Insert/Edit + Bulk Insert per 1 Mata Kuliah. */
 export default function AslabLabsScreen() {
+  const { palette } = useThemeMode();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
+
   const subscribeLabs = useCallback(
     (cb: Parameters<typeof subscribeAllLabs>[0], err: Parameters<typeof subscribeAllLabs>[1]) =>
       subscribeAllLabs(cb, err),
@@ -75,6 +80,7 @@ export default function AslabLabsScreen() {
   const { data: labs, loading, error, retry } = useSubscription(subscribeLabs);
 
   const [mode, setMode] = useState<Mode>('list');
+  const [searchQuery, setSearchQuery] = useState('');
   const [dialog, setDialog] = useState<Dialog>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [dialogError, setDialogError] = useState('');
@@ -82,7 +88,6 @@ export default function AslabLabsScreen() {
   const [locating, setLocating] = useState(false);
   const [locationBlocked, setLocationBlocked] = useState(false);
 
-  // State Bulk Insert Lab (per 1 mata kuliah)
   const [bulkCourse, setBulkCourse] = useState('');
   const [bulkCsvText, setBulkCsvText] = useState('');
   const [bulkRows, setBulkRows] = useState<CsvReviewRow[]>([]);
@@ -90,7 +95,17 @@ export default function AslabLabsScreen() {
   const [bulkNotice, setBulkNotice] = useState('');
   const [bulkSummary, setBulkSummary] = useState<BulkOperationSummary | null>(null);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/aslab' as Href));
+  const filteredLabs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = labs ?? [];
+    if (!q) return list;
+    return list.filter(
+      (l) =>
+        l.nama.toLowerCase().includes(q) ||
+        l.gedung.toLowerCase().includes(q) ||
+        (l.mataKuliah ?? '').toLowerCase().includes(q),
+    );
+  }, [labs, searchQuery]);
 
   const openForm = (lab: LabDoc | null) => {
     setForm(
@@ -240,203 +255,283 @@ export default function AslabLabsScreen() {
     }
   };
 
-  const renderItem = ({ item }: { item: LabDoc }) => (
-    <View style={styles.card}>
-      <View style={styles.cardTopRow}>
-        <View style={styles.badgesWrap}>
-          {item.mataKuliah ? (
-            <View style={styles.courseBadge}>
-              <Text style={styles.courseBadgeText}>{item.mataKuliah}</Text>
-            </View>
-          ) : null}
-          <View style={styles.radiusBadge}>
-            <Text style={styles.radiusBadgeText}>{item.radiusMeter} m</Text>
-          </View>
-          <View style={styles.policyBadge}>
-            <Text style={styles.policyBadgeText}>
-              Telat {item.gracePeriodMinutes ?? 15} mnt · {formatRupiah(item.fineAmount ?? 10000)}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.cardActions}>
-          <Pressable accessibilityRole="button" onPress={() => openForm(item)} style={styles.linkButton}>
-            <Text style={styles.linkText}>Ubah</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setDialogError('');
-              setDialog({ type: 'delete', lab: item });
-            }}
-            style={styles.linkButton}
-          >
-            <Text style={styles.dangerLinkText}>Hapus</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      <Text style={styles.cardTitle}>{item.nama}</Text>
-      <Text style={styles.cardSubtitle}>{item.gedung}</Text>
-      {item.deskripsi ? <Text style={styles.cardDescription}>{item.deskripsi}</Text> : null}
-      <Text style={styles.coordText}>
-        Koordinat: {item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}
-      </Text>
-    </View>
-  );
-
-  const renderListMode = () => {
-    if (loading) return <LoadingState label="Memuat laboratorium…" />;
-    if (error) return <ErrorState message={getErrorMessage(error)} onRetry={retry} />;
-    return (
-      <FlatList
-        data={labs ?? []}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <EmptyState
-            icon="📍"
-            title="Belum ada laboratorium"
-            subtitle="Tambahkan laboratorium secara single atau bulk berdasarkan mata kuliah."
-            action={
-              <PrimaryButton
-                label="Tambah Laboratorium"
-                tone="asisten"
-                onPress={() => openForm(null)}
-              />
-            }
-          />
-        }
-      />
-    );
-  };
-
-  const renderBulkMode = () => (
-    <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
-      <ScrollView contentContainerStyle={styles.bulkContent} keyboardShouldPersistTaps="handled">
-      <View style={styles.bulkCard}>
-        <Text style={styles.bulkTitle}>Bulk Insert Lab (1 Mata Kuliah)</Text>
-        <Text style={styles.helperNote}>
-          Membuat sejumlah laboratorium sekaligus untuk satu mata kuliah beserta kelas pendampingnya.
+  const modeTabs = (
+    <View style={styles.tabsRow}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setMode('list')}
+        style={[
+          styles.tabPill,
+          {
+            backgroundColor: mode === 'list' ? palette.primaryBg : palette.surface,
+            borderColor: mode === 'list' ? palette.primaryBg : palette.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.tabPillText,
+            { color: mode === 'list' ? palette.primaryInk : palette.inkMuted },
+          ]}
+        >
+          Daftar ({labs?.length ?? 0})
         </Text>
-
-        <FormField
-          label="Mata Kuliah"
-          value={bulkCourse}
-          onChangeText={setBulkCourse}
-          placeholder="Contoh: Pemrograman Perangkat Keras"
-          maxLength={100}
-        />
-
-        <View style={styles.actionRow}>
-          <View style={styles.flex1}>
-            <PrimaryButton
-              label="Unduh Template CSV Lab"
-              tone="neutral"
-              onPress={() => void handleDownloadTemplate()}
-            />
-          </View>
-          <View style={styles.flex1}>
-            <PrimaryButton
-              label="Muat Contoh CSV"
-              tone="neutral"
-              onPress={() => {
-                setBulkCsvText(getCsvDemoSample('labs'));
-                setBulkError('');
-              }}
-            />
-          </View>
-        </View>
-
-        {bulkNotice ? <Text style={styles.noticeText}>ℹ️ {bulkNotice}</Text> : null}
-
-        <Text style={styles.fieldLabel}>Tempel Isi CSV Laboratorium</Text>
-        <TextInput
-          multiline
-          value={bulkCsvText}
-          onChangeText={setBulkCsvText}
-          placeholder="nama,gedung,deskripsi,latitude,longitude,radiusMeter,gracePeriodMinutes,fineAmount"
-          placeholderTextColor="#94A3B8"
-          autoCapitalize="none"
-          style={styles.csvInput}
-        />
-
-        <PrimaryButton
-          label="Muat ke Daftar Preview"
-          tone="asisten"
-          onPress={handleParseBulk}
-        />
-
-        {bulkError ? <ErrorBanner message={bulkError} /> : null}
-        {bulkSummary ? (
-          <View style={styles.summaryBox}>
-            <Text style={styles.summaryTitle}>
-              Hasil Simpan: {bulkSummary.succeeded} berhasil · {bulkSummary.failed.length} gagal
-            </Text>
-            {bulkSummary.failed.map((f, i) => (
-              <Text key={`${f.label}-${i}`} style={styles.summaryFailItem}>
-                • {f.label}: {f.reason}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-      </View>
-
-      {bulkRows.length > 0 ? (
-        <BulkReviewList
-          type="labs"
-          rows={bulkRows}
-          saving={saving}
-          submitLabelPrefix="Simpan"
-          onChangeRows={setBulkRows}
-          onSubmit={(accepted) => void handleSubmitBulk(accepted)}
-        />
-      ) : null}
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setMode('bulk')}
+        style={[
+          styles.tabPill,
+          {
+            backgroundColor: mode === 'bulk' ? palette.primaryBg : palette.surface,
+            borderColor: mode === 'bulk' ? palette.primaryBg : palette.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.tabPillText,
+            { color: mode === 'bulk' ? palette.primaryInk : palette.inkMuted },
+          ]}
+        >
+          Bulk CSV
+        </Text>
+      </Pressable>
+    </View>
   );
 
   const formDialog = dialog?.type === 'form' ? dialog : null;
   const deleteDialog = dialog?.type === 'delete' ? dialog : null;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader
-        title="Kelola Laboratorium"
-        onBack={goBack}
-        right={
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openForm(null)}
-            style={styles.addButton}
+    <QuestShell
+      activeNav="aslab-labs"
+      title="Kelola Laboratorium"
+      subtitle="Koordinat GPS, radius presensi, dan kebijakan denda"
+      searchValue={mode === 'list' ? searchQuery : undefined}
+      onSearchChange={mode === 'list' ? setSearchQuery : undefined}
+      searchPlaceholder="Cari nama lab, gedung, atau mata kuliah..."
+      topControls={modeTabs}
+      rightHeaderSlot={
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => openForm(null)}
+          style={[styles.addBtn, { backgroundColor: palette.accentBg }]}
+        >
+          <MonolineIcon name="plus" size={14} color={palette.accentInk} />
+          <Text style={[styles.addBtnText, { color: palette.accentInk }]}>Lab</Text>
+        </Pressable>
+      }
+      roleOverride="aslab"
+    >
+      {mode === 'list' ? (
+        loading ? (
+          <ListSkeleton label="Memuat daftar laboratorium..." />
+        ) : error ? (
+          <View style={styles.centerWrap}>
+            <ErrorState message={getErrorMessage(error)} onRetry={retry} />
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            {filteredLabs.length === 0 ? (
+              <EmptyState
+                icon="inbox"
+                title={
+                  (labs ?? []).length === 0 ? 'Belum ada laboratorium' : 'Lab tidak ditemukan'
+                }
+                subtitle={
+                  (labs ?? []).length === 0
+                    ? 'Tambahkan laboratorium secara single atau bulk berdasarkan mata kuliah.'
+                    : 'Coba ubah kata kunci pencarian.'
+                }
+                action={
+                  (labs ?? []).length === 0 ? (
+                    <PrimaryButton
+                      label="Tambah Laboratorium"
+                      tone="accent"
+                      onPress={() => openForm(null)}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : (
+              <View style={[styles.grid, isWide && styles.gridWide]}>
+                {filteredLabs.map((item) => (
+                  <View
+                    key={item.id}
+                    style={[
+                      styles.card,
+                      isWide && styles.cardWide,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.badgesWrap}>
+                        {item.mataKuliah ? (
+                          <View style={[styles.badge, { backgroundColor: palette.accentSoftBg }]}>
+                            <Text style={[styles.badgeText, { color: palette.accentSoftInk }]}>
+                              {item.mataKuliah}
+                            </Text>
+                          </View>
+                        ) : null}
+                        <View style={[styles.badge, { backgroundColor: palette.infoBg }]}>
+                          <Text style={[styles.badgeText, { color: palette.infoInk }]}>
+                            {item.radiusMeter} m
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <Text style={[styles.cardTitle, { color: palette.ink }]}>{item.nama}</Text>
+                    <Text style={[styles.cardSub, { color: palette.inkMuted }]}>{item.gedung}</Text>
+                    {item.deskripsi ? (
+                      <Text style={[styles.cardDesc, { color: palette.inkSoft }]}>
+                        {item.deskripsi}
+                      </Text>
+                    ) : null}
+
+                    <View style={[styles.policyStrip, { backgroundColor: palette.surfaceSubtle }]}>
+                      <Text style={[styles.policyText, { color: palette.ink }]}>
+                        Telat {item.gracePeriodMinutes ?? 15} mnt · Denda{' '}
+                        {formatRupiah(item.fineAmount ?? 10000)}
+                      </Text>
+                      <Text style={[styles.coordText, { color: palette.inkMuted }]}>
+                        {item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.actionsRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => openForm(item)}
+                        style={[styles.pillBtn, { backgroundColor: palette.surfaceMuted }]}
+                      >
+                        <Text style={[styles.pillBtnText, { color: palette.ink }]}>Ubah</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setDialogError('');
+                          setDialog({ type: 'delete', lab: item });
+                        }}
+                        style={[styles.pillBtn, { backgroundColor: palette.dangerBg }]}
+                      >
+                        <Text style={[styles.pillBtnText, { color: palette.dangerInk }]}>
+                          Hapus
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        )
+      ) : (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.flex1}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.addButtonText}>+ Lab</Text>
-          </Pressable>
-        }
-      />
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                Bulk Insert Lab (1 Mata Kuliah)
+              </Text>
+              <Text style={[styles.cardDesc, { color: palette.inkMuted }]}>
+                Membuat sejumlah laboratorium sekaligus untuk satu mata kuliah beserta kelas pendampingnya.
+              </Text>
 
-      <View style={styles.modeTabs}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setMode('list')}
-          style={[styles.modeTab, mode === 'list' && styles.modeTabActive]}
-        >
-          <Text style={[styles.modeTabText, mode === 'list' && styles.modeTabTextActive]}>
-            Daftar &amp; Single ({labs?.length ?? 0})
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setMode('bulk')}
-          style={[styles.modeTab, mode === 'bulk' && styles.modeTabActive]}
-        >
-          <Text style={[styles.modeTabText, mode === 'bulk' && styles.modeTabTextActive]}>
-            Bulk Lab (CSV)
-          </Text>
-        </Pressable>
-      </View>
+              <FormField
+                label="Mata Kuliah"
+                value={bulkCourse}
+                onChangeText={setBulkCourse}
+                placeholder="Contoh: Pemrograman Perangkat Keras"
+                maxLength={100}
+              />
 
-      {mode === 'list' ? renderListMode() : renderBulkMode()}
+              <View style={styles.rowGap}>
+                <View style={styles.flex1}>
+                  <PrimaryButton
+                    label="Unduh Template CSV"
+                    tone="neutral"
+                    onPress={() => void handleDownloadTemplate()}
+                  />
+                </View>
+                <View style={styles.flex1}>
+                  <PrimaryButton
+                    label="Muat Contoh CSV"
+                    tone="neutral"
+                    onPress={() => {
+                      setBulkCsvText(getCsvDemoSample('labs'));
+                      setBulkError('');
+                    }}
+                  />
+                </View>
+              </View>
+
+              {bulkNotice ? (
+                <Text style={[styles.noticeText, { color: palette.infoInk }]}>{bulkNotice}</Text>
+              ) : null}
+
+              <Text style={[styles.fieldLabel, { color: palette.inkSoft }]}>
+                Tempel Isi CSV Laboratorium
+              </Text>
+              <TextInput
+                multiline
+                value={bulkCsvText}
+                onChangeText={setBulkCsvText}
+                placeholder="nama,gedung,deskripsi,latitude,longitude,radiusMeter,gracePeriodMinutes,fineAmount"
+                placeholderTextColor={palette.inkMuted}
+                autoCapitalize="none"
+                style={[
+                  styles.csvInput,
+                  {
+                    backgroundColor: palette.surfaceSubtle,
+                    borderColor: palette.borderStrong,
+                    color: palette.ink,
+                  },
+                ]}
+              />
+
+              <PrimaryButton label="Muat ke Daftar Preview" tone="accent" onPress={handleParseBulk} />
+
+              {bulkError ? <ErrorBanner message={bulkError} /> : null}
+              {bulkSummary ? (
+                <View style={[styles.policyStrip, { backgroundColor: palette.surfaceSubtle }]}>
+                  <Text style={[styles.policyText, { color: palette.ink }]}>
+                    Hasil Simpan: {bulkSummary.succeeded} berhasil · {bulkSummary.failed.length} gagal
+                  </Text>
+                  {bulkSummary.failed.map((f, i) => (
+                    <Text key={`${f.label}-${i}`} style={[styles.coordText, { color: palette.dangerInk }]}>
+                      • {f.label}: {f.reason}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+
+            {bulkRows.length > 0 ? (
+              <BulkReviewList
+                type="labs"
+                rows={bulkRows}
+                saving={saving}
+                submitLabelPrefix="Simpan"
+                onChangeRows={setBulkRows}
+                onSubmit={(accepted) => void handleSubmitBulk(accepted)}
+              />
+            ) : null}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      )}
 
       <FormSheet
         visible={formDialog !== null}
@@ -475,9 +570,11 @@ export default function AslabLabsScreen() {
           />
 
           <View style={styles.locationHeader}>
-            <View style={styles.locationCopy}>
-              <Text style={styles.fieldLabel}>Koordinat Titik Pusat Lab</Text>
-              <Text style={styles.helperNote}>
+            <View style={styles.flex1}>
+              <Text style={[styles.fieldLabel, { color: palette.inkSoft }]}>
+                Koordinat Titik Pusat Lab
+              </Text>
+              <Text style={[styles.coordText, { color: palette.inkMuted }]}>
                 Ambil koordinat GPS saat ini atau isi manual.
               </Text>
             </View>
@@ -490,7 +587,7 @@ export default function AslabLabsScreen() {
             />
           </View>
 
-          <View style={styles.row}>
+          <View style={styles.rowGap}>
             <View style={styles.flex1}>
               <FormField
                 label="Latitude (-90..90)"
@@ -498,7 +595,6 @@ export default function AslabLabsScreen() {
                 onChangeText={(v) => setForm((f) => ({ ...f, latitude: v }))}
                 placeholder="-7.050000"
                 autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
               />
             </View>
             <View style={styles.flex1}>
@@ -508,7 +604,6 @@ export default function AslabLabsScreen() {
                 onChangeText={(v) => setForm((f) => ({ ...f, longitude: v }))}
                 placeholder="110.440000"
                 autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
               />
             </View>
           </View>
@@ -521,10 +616,10 @@ export default function AslabLabsScreen() {
             keyboardType="numeric"
           />
 
-          <View style={styles.row}>
+          <View style={styles.rowGap}>
             <View style={styles.flex1}>
               <FormField
-                label="Toleransi Telat (menit, 0..180)"
+                label="Toleransi Telat (menit)"
                 value={form.gracePeriodMinutes}
                 onChangeText={(v) => setForm((f) => ({ ...f, gracePeriodMinutes: v }))}
                 placeholder="15"
@@ -533,7 +628,7 @@ export default function AslabLabsScreen() {
             </View>
             <View style={styles.flex1}>
               <FormField
-                label="Denda Tetap (Rp, 0..500000)"
+                label="Denda Tetap (Rp)"
                 value={form.fineAmount}
                 onChangeText={(v) => setForm((f) => ({ ...f, fineAmount: v }))}
                 placeholder="10000"
@@ -546,23 +641,20 @@ export default function AslabLabsScreen() {
             <View style={styles.errorStack}>
               <ErrorBanner message={dialogError} />
               {locationBlocked ? (
-                <Pressable
-                  accessibilityRole="button"
+                <PrimaryButton
+                  label="Buka Pengaturan Aplikasi"
+                  tone="neutral"
                   onPress={() => void openAppSettings()}
-                  style={styles.linkButton}
-                >
-                  <Text style={styles.linkText}>Buka pengaturan aplikasi →</Text>
-                </Pressable>
+                />
               ) : null}
             </View>
           ) : null}
 
           <PrimaryButton
             label={formDialog?.lab ? 'Simpan Perubahan' : 'Simpan Laboratorium'}
-            tone="asisten"
-            onPress={() => void handleSaveSingle()}
+            tone="accent"
             loading={saving}
-            disabled={locating}
+            onPress={() => void handleSaveSingle()}
           />
         </ScrollView>
       </FormSheet>
@@ -570,125 +662,75 @@ export default function AslabLabsScreen() {
       <ConfirmSheet
         visible={deleteDialog !== null}
         title="Hapus laboratorium ini?"
-        message={`Laboratorium "${deleteDialog?.lab.nama ?? ''}" dan daftar anggota lab-nya akan dihapus permanen. Sesi praktikum yang masih memakai laboratorium ini tidak akan bisa dipresensi sampai Asprak memilih ulang laboratorium pada sesi tersebut.${dialogError && deleteDialog ? `\n\n${dialogError}` : ''}`}
+        message={`Laboratorium "${deleteDialog?.lab.nama ?? ''}" akan dihapus. Pastikan tidak ada sesi aktif yang memakainya.${dialogError && deleteDialog ? `\n\n${dialogError}` : ''}`}
         confirmLabel="Ya, Hapus Lab"
         loading={saving}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDialog(null)}
       />
-    </SafeAreaView>
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  addButton: {
-    backgroundColor: colors.asisten,
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+  flex1: { flex: 1 },
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  tabsRow: { flexDirection: 'row', gap: 6 },
+  tabPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
   },
-  addButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  modeTabs: {
+  tabPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  addBtn: {
     flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#E2E8F0',
     alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
   },
-  modeTabActive: { backgroundColor: colors.asisten },
-  modeTabText: { fontSize: 13, fontWeight: '700', color: colors.label },
-  modeTabTextActive: { color: '#FFFFFF' },
-  list: { padding: 16, gap: 12, flexGrow: 1 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 6,
+  addBtnText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  content: { padding: 14, paddingBottom: 36, gap: 14 },
+  grid: { gap: 12 },
+  gridWide: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 10 },
+  cardWide: { width: '48.5%' },
+  cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  badgesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  cardSub: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
+  cardDesc: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  policyStrip: { borderRadius: 14, padding: 12, gap: 3 },
+  policyText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
+  coordText: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
-  badgesWrap: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  courseBadge: {
-    backgroundColor: '#DBEAFE',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  courseBadgeText: { fontSize: 11, fontWeight: '700', color: '#1D4ED8' },
-  radiusBadge: {
-    backgroundColor: '#EDE9FE',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  radiusBadgeText: { fontSize: 11, fontWeight: '800', color: '#6D28D9' },
-  policyBadge: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  policyBadgeText: { fontSize: 11, fontWeight: '700', color: '#92400E' },
-  cardActions: { flexDirection: 'row', gap: 8 },
-  linkButton: { paddingVertical: 4, paddingHorizontal: 4 },
-  linkText: { fontSize: 13, fontWeight: '700', color: colors.asisten },
-  dangerLinkText: { fontSize: 13, fontWeight: '700', color: colors.danger },
-  cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  cardSubtitle: { fontSize: 13, fontWeight: '600', color: colors.label },
-  cardDescription: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
-  coordText: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  bulkContent: { padding: 16, gap: 14, paddingBottom: 32 },
-  bulkCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 12,
-  },
-  bulkTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  actionRow: { flexDirection: 'row', gap: 10 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.label },
-  helperNote: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
-  noticeText: { fontSize: 12, fontWeight: '600', color: colors.praktikan },
+  actionsRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+  pillBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  pillBtnText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  rowGap: { flexDirection: 'row', gap: 10 },
+  noticeText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   csvInput: {
     minHeight: 110,
-    maxHeight: 180,
-    backgroundColor: colors.bg,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: 10,
     padding: 12,
     fontSize: 12,
-    color: colors.text,
+    fontFamily: FontFamilies.mono,
     textAlignVertical: 'top',
   },
-  summaryBox: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 12,
-    gap: 4,
-  },
-  summaryTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
-  summaryFailItem: { fontSize: 12, color: colors.dangerText },
   sheetForm: { gap: 12, paddingBottom: 8 },
   locationHeader: { gap: 8 },
-  locationCopy: { gap: 2 },
-  errorStack: { gap: 6, alignItems: 'flex-start' },
-  row: { flexDirection: 'row', gap: 10 },
-  flex1: { flex: 1 },
+  errorStack: { gap: 8 },
 });

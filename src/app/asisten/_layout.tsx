@@ -1,13 +1,14 @@
 import { Redirect, Stack, type Href } from 'expo-router';
 
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 
 /**
- * Guard role: seluruh route di bawah /asisten (termasuk route baru seperti asisten/izin/*)
- * hanya untuk role asisten. Role dibaca dari profil Firestore, bukan dari route param.
+ * Guard role: seluruh route di bawah /asisten hanya untuk role asisten.
  */
 export default function AsistenLayout() {
   const { role } = useAuth();
+  const { palette } = useThemeMode();
 
   if (role !== 'asisten') {
     return <Redirect href={'/' as Href} />;
@@ -17,7 +18,7 @@ export default function AsistenLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#F8FAFC' },
+        contentStyle: { backgroundColor: palette.canvas },
         animation: 'slide_from_right',
       }}
     />

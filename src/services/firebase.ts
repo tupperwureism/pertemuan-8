@@ -3,6 +3,7 @@
  * (jangan memanggil getAuth/getFirestore atau membuat app tandingan di tempat lain).
  * Memakai API modular React Native Firebase.
  */
+import { getApps, initializeApp } from '@react-native-firebase/app';
 import { getAuth } from '@react-native-firebase/auth';
 import {
   doc,
@@ -12,25 +13,77 @@ import {
   writeBatch,
   type DocumentSnapshot,
 } from '@react-native-firebase/firestore';
+import { Platform } from 'react-native';
 
 import { COLLECTIONS, type ErrorCallback, type Unsubscribe } from '@/types/firebase';
 
-export const firebaseAuth = () => getAuth();
-export const firestore = () => getFirestore();
+let webInitAttempted = false;
+
+/**
+ * Menginisialisasi Firebase Web SDK dari EXPO_PUBLIC_FIREBASE_* ketika berjalan di browser.
+ * Di Android/iOS konfigurasi berasal dari google-services.json / GoogleService-Info.plist.
+ */
+export function ensureFirebaseInitialized(): void {
+  if (
+    Platform.OS !== 'web' ||
+    typeof window === 'undefined' ||
+    webInitAttempted ||
+    getApps().length > 0
+  ) {
+    return;
+  }
+  webInitAttempted = true;
+  const apiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY?.trim();
+  const projectId = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID?.trim();
+  const appId = process.env.EXPO_PUBLIC_FIREBASE_APP_ID?.trim();
+  const storageBucket = process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim();
+
+  if (!apiKey || !projectId || !appId || !storageBucket) {
+    console.warn(
+      '[firebase] Konfigurasi EXPO_PUBLIC_FIREBASE_* belum lengkap untuk mode web.',
+    );
+    return;
+  }
+
+  void initializeApp({
+    apiKey,
+    authDomain:
+      process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() || `${projectId}.firebaseapp.com`,
+    databaseURL:
+      process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL?.trim() ||
+      `https://${projectId}-default-rtdb.firebaseio.com`,
+    projectId,
+    storageBucket,
+    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() || '',
+    appId,
+  });
+}
+
+ensureFirebaseInitialized();
+
+export const firebaseAuth = () => {
+  ensureFirebaseInitialized();
+  return getAuth();
+};
+
+export const firestore = () => {
+  ensureFirebaseInitialized();
+  return getFirestore();
+};
 
 export type FirestoreQuery = ReturnType<typeof query>;
 export type FirestoreDocRef = ReturnType<typeof doc>;
 
 /** UID pengguna yang sedang login; melempar bila belum login. Jangan terima UID dari input/route. */
 export function requireUid(): string {
-  const uid = getAuth().currentUser?.uid;
+  const uid = firebaseAuth().currentUser?.uid;
   if (!uid) {
     throw new Error('Sesi login tidak ditemukan. Silakan masuk kembali.');
   }
   return uid;
 }
 
-export const userRef = (uid: string) => doc(getFirestore(), COLLECTIONS.users, uid);
+export const userRef = (uid: string) => doc(firestore(), COLLECTIONS.users, uid);
 
 /** Menggabungkan id dokumen ke dalam data. Mengembalikan null bila dokumen tidak ada. */
 export function withId<T extends { id: string }>(snap: DocumentSnapshot): T | null {

@@ -1,7 +1,7 @@
-import { router, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,20 +9,20 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BulkReviewList } from '@/components/aslab/bulk-review-list';
 import {
-  colors,
   ConfirmSheet,
   EmptyState,
   ErrorBanner,
   ErrorState,
   FormField,
-  LoadingState,
   PrimaryButton,
-  ScreenHeader,
 } from '@/components/screen-kit';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useSubscription } from '@/hooks/use-subscription';
 import {
   downloadOrShareCsvTemplate,
@@ -46,8 +46,10 @@ type Tab = 'praktikan' | 'asprak' | 'pindah';
 type InsertMode = 'single' | 'bulk';
 type MoveRoleFilter = 'praktikan' | 'staff';
 
-/** Distribusi anggota lab (SRS-32): Insert Praktikan (terpisah), Insert Asprak (terpisah), & Pindah Lab. */
+/** Distribusi anggota lab (SRS-32): Insert Praktikan, Insert Asprak, & Pindah Lab. */
 export default function AslabDistributionScreen() {
+  const { palette } = useThemeMode();
+
   const subLabs = useCallback(
     (cb: Parameters<typeof subscribeAllLabs>[0], err: Parameters<typeof subscribeAllLabs>[1]) =>
       subscribeAllLabs(cb, err),
@@ -66,24 +68,21 @@ export default function AslabDistributionScreen() {
     [],
   );
 
-  const { data: labs, loading: labsLoading, error: labsError, retry: retryLabs } = useSubscription(subLabs);
+  const { data: labs, loading: labsLoading, error: labsError, retry: retryLabs } =
+    useSubscription(subLabs);
   const { data: users } = useSubscription(subUsers);
   const { data: members } = useSubscription(subMembers);
 
   const [activeTab, setActiveTab] = useState<Tab>('praktikan');
   const [insertMode, setInsertMode] = useState<InsertMode>('single');
   const [selectedLabId, setSelectedLabId] = useState<string>('');
-
-  // Single insert state
   const [singleIdentifier, setSingleIdentifier] = useState('');
 
-  // Bulk insert state (terpisah antara praktikan & asprak)
   const [csvTextPraktikan, setCsvTextPraktikan] = useState('');
   const [rowsPraktikan, setRowsPraktikan] = useState<CsvReviewRow[]>([]);
   const [csvTextAsprak, setCsvTextAsprak] = useState('');
   const [rowsAsprak, setRowsAsprak] = useState<CsvReviewRow[]>([]);
 
-  // Pindah lab state
   const [moveRole, setMoveRole] = useState<MoveRoleFilter>('praktikan');
   const [fromLabId, setFromLabId] = useState('');
   const [toLabId, setToLabId] = useState('');
@@ -95,7 +94,7 @@ export default function AslabDistributionScreen() {
   const [noticeMsg, setNoticeMsg] = useState('');
   const [summary, setSummary] = useState<BulkOperationSummary | null>(null);
 
-  const labList = labs ?? [];
+  const labList = useMemo(() => labs ?? [], [labs]);
   const activeLabId = labList.some((l) => l.id === selectedLabId)
     ? selectedLabId
     : labList[0]?.id ?? '';
@@ -117,16 +116,26 @@ export default function AslabDistributionScreen() {
     [users, targetRole],
   );
 
+  const normalizedMembers = useMemo(
+    () =>
+      (members ?? []).map((m) => ({
+        ...m,
+        nama: m.nama.replace(/\s+/g, ' ').trim(),
+        nomorInduk: m.nomorInduk.replace(/\s+/g, ' ').trim(),
+      })),
+    [members],
+  );
+
   const labMembersForMove = useMemo(() => {
     const allowed: UserRole[] = moveRole === 'praktikan' ? ['praktikan'] : ['asisten', 'aslab'];
-    return (members ?? []).filter(
+    return normalizedMembers.filter(
       (m) => m.labId === activeFromLabId && allowed.includes(m.role),
     );
-  }, [members, activeFromLabId, moveRole]);
+  }, [normalizedMembers, activeFromLabId, moveRole]);
 
   const currentLabMembers = useMemo(
-    () => (members ?? []).filter((m) => m.labId === activeLabId && m.role === targetRole),
-    [members, activeLabId, targetRole],
+    () => normalizedMembers.filter((m) => m.labId === activeLabId && m.role === targetRole),
+    [normalizedMembers, activeLabId, targetRole],
   );
 
   const currentLabMemberUids = useMemo(
@@ -256,7 +265,7 @@ export default function AslabDistributionScreen() {
         uid: memberToRemove.uid,
         role: memberToRemove.role,
       });
-      setNoticeMsg(`${memberToRemove.nama} dikeluarkan dari laboratorium (jadwal sesi tetap utuh).`);
+      setNoticeMsg(`${memberToRemove.nama} dikeluarkan dari laboratorium.`);
       setMemberToRemove(null);
     } catch (e) {
       setErrorMsg(getErrorMessage(e));
@@ -267,8 +276,12 @@ export default function AslabDistributionScreen() {
   };
 
   const renderLabChips = (selected: string, onSelect: (id: string) => void, excludeId?: string) => (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
-      {(labs ?? [])
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.chipsRow}
+    >
+      {labList
         .filter((l) => l.id !== excludeId)
         .map((lab) => {
           const active = selected === lab.id;
@@ -277,334 +290,515 @@ export default function AslabDistributionScreen() {
               key={lab.id}
               accessibilityRole="button"
               onPress={() => onSelect(lab.id)}
-              style={[styles.chip, active && styles.chipActive]}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? palette.accentBg : palette.surfaceSubtle,
+                  borderColor: active ? palette.accentBg : palette.border,
+                },
+              ]}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{lab.nama}</Text>
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: active ? palette.accentInk : palette.inkSoft },
+                ]}
+              >
+                {lab.nama}
+              </Text>
             </Pressable>
           );
         })}
     </ScrollView>
   );
 
-  const renderAssignTab = () => {
-    const roleLabel = activeTab === 'asprak' ? 'Asprak' : 'Praktikan';
-    const idLabel = activeTab === 'asprak' ? 'Kode Asprak' : 'NIM';
-
-    return (
-      <View style={styles.sectionStack}>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>1. Pilih Laboratorium Tujuan</Text>
-          {renderLabChips(activeLabId, setSelectedLabId)}
-
-          <Text style={styles.helperNote}>
-            Anggota {roleLabel} saat ini di lab terpilih: {currentLabMembers.length} orang
-          </Text>
-          {currentLabMembers.length > 0 ? (
-            <View style={styles.memberChipsWrap}>
-              {currentLabMembers.map((m) => (
-                <View key={m.id} style={styles.memberBadge}>
-                  <Text style={styles.memberBadgeText}>
-                    {m.nama} ({m.nomorInduk})
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Keluarkan ${m.nama} dari lab`}
-                    disabled={saving}
-                    onPress={() => setMemberToRemove(m)}
-                    hitSlop={6}
-                    style={styles.memberRemoveBtn}
-                  >
-                    <Text style={styles.memberRemoveText}>× Hapus</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.subModeRow}>
+  const tabControl = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.chipsRow}
+    >
+      {(
+        [
+          { key: 'praktikan', label: 'Praktikan' },
+          { key: 'asprak', label: 'Asprak' },
+          { key: 'pindah', label: 'Pindah Lab' },
+        ] as { key: Tab; label: string }[]
+      ).map((t) => {
+        const active = activeTab === t.key;
+        return (
           <Pressable
+            key={t.key}
             accessibilityRole="button"
-            onPress={() => {
-              setInsertMode('single');
-              clearFeedback();
-            }}
-            style={[styles.subModeBtn, insertMode === 'single' && styles.subModeBtnActive]}
+            onPress={() => handleTabChange(t.key)}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: active ? palette.primaryBg : palette.surface,
+                borderColor: active ? palette.primaryBg : palette.border,
+              },
+            ]}
           >
-            <Text style={[styles.subModeText, insertMode === 'single' && styles.subModeTextActive]}>
-              Single Insert {roleLabel}
+            <Text
+              style={[
+                styles.chipText,
+                { color: active ? palette.primaryInk : palette.inkMuted },
+              ]}
+            >
+              {t.label}
             </Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setInsertMode('bulk');
-              clearFeedback();
-            }}
-            style={[styles.subModeBtn, insertMode === 'bulk' && styles.subModeBtnActive]}
-          >
-            <Text style={[styles.subModeText, insertMode === 'bulk' && styles.subModeTextActive]}>
-              Bulk Insert {roleLabel} (CSV)
-            </Text>
-          </Pressable>
-        </View>
-
-        {insertMode === 'single' ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>2. Tambah 1 {roleLabel} ke Lab</Text>
-            <FormField
-              label={`Email atau ${idLabel} Terdaftar`}
-              value={singleIdentifier}
-              onChangeText={setSingleIdentifier}
-              placeholder={activeTab === 'asprak' ? 'asprak@example.com / ASP-01' : 'mhs@example.com / 2406...'}
-              autoCapitalize="none"
-            />
-            <PrimaryButton
-              label={`Tambahkan ${roleLabel}`}
-              tone="asisten"
-              loading={saving}
-              onPress={() => void handleSingleAssign()}
-            />
-
-            <Text style={styles.subLabel}>Atau pilih cepat dari daftar akun {roleLabel}:</Text>
-            {candidateUsers.length === 0 ? (
-              <Text style={styles.helperNote}>Belum ada akun terdaftar dengan role {roleLabel}.</Text>
-            ) : (
-              <View style={styles.quickList}>
-                {candidateUsers.map((u) => {
-                  const alreadyInLab = currentLabMemberUids.has(u.uid);
-                  return (
-                    <Pressable
-                      key={u.uid}
-                      accessibilityRole="button"
-                      disabled={saving || alreadyInLab}
-                      onPress={() => void handleSingleAssign(u.email)}
-                      style={[styles.quickUserRow, alreadyInLab && styles.quickUserDisabled]}
-                    >
-                      <View style={styles.flex1}>
-                        <Text style={styles.quickUserName}>{u.nama}</Text>
-                        <Text style={styles.quickUserSub}>
-                          {u.nomorInduk || '-'} · {u.email}
-                        </Text>
-                      </View>
-                      <Text style={alreadyInLab ? styles.quickAddedText : styles.quickAddText}>
-                        {alreadyInLab ? 'Sudah di lab' : '+ Tambah'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-          </View>
-        ) : (
-          <View style={styles.sectionStack}>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>2. Bulk Insert {roleLabel} ke Lab</Text>
-              <View style={styles.row}>
-                <View style={styles.flex1}>
-                  <PrimaryButton
-                    label={`Unduh Template CSV ${roleLabel}`}
-                    tone="neutral"
-                    onPress={() => void handleDownloadTemplate()}
-                  />
-                </View>
-                <View style={styles.flex1}>
-                  <PrimaryButton
-                    label="Muat Contoh CSV"
-                    tone="neutral"
-                    onPress={() => setCsvText(getCsvDemoSample(csvType))}
-                  />
-                </View>
-              </View>
-
-              <TextInput
-                multiline
-                value={csvText}
-                onChangeText={setCsvText}
-                placeholder={`email,${activeTab === 'asprak' ? 'kode' : 'nim'},nama`}
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-                style={styles.csvInput}
-              />
-
-              <PrimaryButton
-                label="Muat ke Daftar Preview"
-                tone="asisten"
-                onPress={handleParseBulk}
-              />
-            </View>
-
-            {reviewRows.length > 0 ? (
-              <BulkReviewList
-                type={csvType}
-                rows={reviewRows}
-                saving={saving}
-                submitLabelPrefix={`Simpan ${roleLabel}`}
-                onChangeRows={setReviewRows}
-                onSubmit={(accepted) => void handleSubmitBulk(accepted)}
-              />
-            ) : null}
-          </View>
-        )}
-      </View>
-    );
-  };
-
-  const renderMoveTab = () => (
-    <View style={styles.sectionStack}>
-      <View style={styles.infoBanner}>
-        <Text style={styles.infoBannerText}>
-          Perpindahan hanya memindahkan praktikan atau asprak/aslab antar laboratorium; jadwal praktikum tidak dipindahkan.
-        </Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>1. Jenis Anggota yang Dipindah</Text>
-        <View style={styles.subModeRow}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setMoveRole('praktikan');
-              setSelectedMemberUid('');
-            }}
-            style={[styles.subModeBtn, moveRole === 'praktikan' && styles.subModeBtnActive]}
-          >
-            <Text style={[styles.subModeText, moveRole === 'praktikan' && styles.subModeTextActive]}>
-              Praktikan
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setMoveRole('staff');
-              setSelectedMemberUid('');
-            }}
-            style={[styles.subModeBtn, moveRole === 'staff' && styles.subModeBtnActive]}
-          >
-            <Text style={[styles.subModeText, moveRole === 'staff' && styles.subModeTextActive]}>
-              Asprak / Aslab
-            </Text>
-          </Pressable>
-        </View>
-
-        <Text style={styles.subLabel}>2. Laboratorium Asal</Text>
-        {renderLabChips(activeFromLabId, (id) => {
-          setFromLabId(id);
-          setSelectedMemberUid('');
-          if (toLabId === id) setToLabId('');
-        })}
-
-        <Text style={styles.subLabel}>3. Pilih Anggota dari Lab Asal</Text>
-        {labMembersForMove.length === 0 ? (
-          <Text style={styles.helperNote}>
-            Belum ada anggota {moveRole === 'praktikan' ? 'Praktikan' : 'Asprak/Aslab'} di lab ini.
-          </Text>
-        ) : (
-          <View style={styles.quickList}>
-            {labMembersForMove.map((m) => {
-              const selected = selectedMemberUid === m.uid;
-              return (
-                <Pressable
-                  key={m.id}
-                  accessibilityRole="button"
-                  onPress={() => setSelectedMemberUid(m.uid)}
-                  style={[styles.quickUserRow, selected && styles.quickUserSelected]}
-                >
-                  <View style={styles.flex1}>
-                    <Text style={styles.quickUserName}>{m.nama}</Text>
-                    <Text style={styles.quickUserSub}>
-                      {m.role === 'asisten' ? 'ASPRAK' : m.role.toUpperCase()} · {m.nomorInduk} · {m.email}
-                    </Text>
-                  </View>
-                  <Text style={styles.quickAddText}>{selected ? '✓ Dipilih' : 'Pilih'}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        <Text style={styles.subLabel}>4. Laboratorium Tujuan</Text>
-        {renderLabChips(activeToLabId, setToLabId, activeFromLabId)}
-
-        <PrimaryButton
-          label="Pindahkan Anggota"
-          tone="asisten"
-          loading={saving}
-          disabled={!selectedMemberUid || !activeToLabId}
-          onPress={() => void handleMove()}
-        />
-      </View>
-    </View>
+        );
+      })}
+    </ScrollView>
   );
 
+  const roleLabel = activeTab === 'asprak' ? 'Asprak' : 'Praktikan';
+  const idLabel = activeTab === 'asprak' ? 'Kode Asprak' : 'NIM';
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader
-        title="Distribusi & Pindah Lab"
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/aslab' as Href))}
-      />
-
-      <View style={styles.tabsBar}>
-        {(
-          [
-            ['praktikan', 'Praktikan'],
-            ['asprak', 'Asprak'],
-            ['pindah', 'Pindah Lab'],
-          ] as [Tab, string][]
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            onPress={() => handleTabChange(key)}
-            style={[styles.tabPill, activeTab === key && styles.tabPillActive]}
-          >
-            <Text style={[styles.tabText, activeTab === key && styles.tabTextActive]}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
+    <QuestShell
+      activeNav="aslab-distribusi"
+      title="Distribusi & Pindah Lab"
+      subtitle="Penempatan praktikan, Asprak, dan mutasi anggota antar laboratorium"
+      topControls={tabControl}
+      roleOverride="aslab"
+    >
       {labsLoading ? (
-        <LoadingState label="Memuat data laboratorium…" />
+        <WorkspaceSkeleton label="Memuat data laboratorium dan pengguna..." />
       ) : labsError ? (
-        <ErrorState message={getErrorMessage(labsError)} onRetry={retryLabs} />
-      ) : (labs?.length ?? 0) === 0 ? (
-        <EmptyState
-          icon="🏫"
-          title="Belum ada laboratorium"
-          subtitle="Buat laboratorium terlebih dahulu sebelum mendistribusikan praktikan atau asprak."
-          action={
-            <PrimaryButton
-              label="Kelola Laboratorium"
-              tone="asisten"
-              onPress={() => router.push('/aslab/labs' as Href)}
-            />
-          }
-        />
+        <View style={styles.centerWrap}>
+          <ErrorState message={getErrorMessage(labsError)} onRetry={retryLabs} />
+        </View>
+      ) : labList.length === 0 ? (
+        <View style={styles.centerWrap}>
+          <EmptyState
+            icon="inbox"
+            title="Belum ada laboratorium"
+            subtitle="Buat minimal 1 laboratorium pada menu Kelola Lab sebelum mendistribusikan anggota."
+          />
+        </View>
       ) : (
-        <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
-          <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.flex1}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {activeTab !== 'pindah' ? (
+              <View style={styles.sectionStack}>
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                    1. Pilih Laboratorium Tujuan
+                  </Text>
+                  {renderLabChips(activeLabId, setSelectedLabId)}
+
+                  <Text style={[styles.helperNote, { color: palette.inkMuted }]}>
+                    Anggota {roleLabel} saat ini: {currentLabMembers.length} orang
+                  </Text>
+
+                  {currentLabMembers.length > 0 ? (
+                    <View style={styles.memberChipsWrap}>
+                      {currentLabMembers.map((m) => (
+                        <View
+                          key={m.id}
+                          style={[
+                            styles.memberBadge,
+                            { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+                          ]}
+                        >
+                          <Text style={[styles.memberBadgeText, { color: palette.ink }]}>
+                            {m.nama} ({m.nomorInduk})
+                          </Text>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Keluarkan ${m.nama} dari lab`}
+                            disabled={saving}
+                            onPress={() => setMemberToRemove(m)}
+                          >
+                            <Text style={[styles.memberRemoveText, { color: palette.dangerInk }]}>
+                              Keluarkan
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={styles.subModeRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setInsertMode('single');
+                      clearFeedback();
+                    }}
+                    style={[
+                      styles.subModeBtn,
+                      {
+                        backgroundColor:
+                          insertMode === 'single' ? palette.primaryBg : palette.surface,
+                        borderColor:
+                          insertMode === 'single' ? palette.primaryBg : palette.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.subModeText,
+                        {
+                          color: insertMode === 'single' ? palette.primaryInk : palette.inkMuted,
+                        },
+                      ]}
+                    >
+                      Single Insert {roleLabel}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setInsertMode('bulk');
+                      clearFeedback();
+                    }}
+                    style={[
+                      styles.subModeBtn,
+                      {
+                        backgroundColor:
+                          insertMode === 'bulk' ? palette.primaryBg : palette.surface,
+                        borderColor: insertMode === 'bulk' ? palette.primaryBg : palette.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.subModeText,
+                        { color: insertMode === 'bulk' ? palette.primaryInk : palette.inkMuted },
+                      ]}
+                    >
+                      Bulk CSV {roleLabel}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {insertMode === 'single' ? (
+                  <View
+                    style={[
+                      styles.card,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                    ]}
+                  >
+                    <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                      2. Tambah 1 {roleLabel} ke Lab
+                    </Text>
+                    <FormField
+                      label={`Email atau ${idLabel} Terdaftar`}
+                      value={singleIdentifier}
+                      onChangeText={setSingleIdentifier}
+                      placeholder={
+                        activeTab === 'asprak'
+                          ? 'asprak@example.com / ASP-01'
+                          : 'mhs@example.com / 2406...'
+                      }
+                      autoCapitalize="none"
+                    />
+                    <PrimaryButton
+                      label={`Tambahkan ${roleLabel}`}
+                      tone="accent"
+                      loading={saving}
+                      onPress={() => void handleSingleAssign()}
+                    />
+
+                    <Text style={[styles.subLabel, { color: palette.inkSoft }]}>
+                      Atau pilih cepat dari daftar akun {roleLabel}:
+                    </Text>
+                    {candidateUsers.length === 0 ? (
+                      <Text style={[styles.helperNote, { color: palette.inkMuted }]}>
+                        Belum ada akun terdaftar dengan role {roleLabel}.
+                      </Text>
+                    ) : (
+                      <View style={styles.quickList}>
+                        {candidateUsers.map((u) => {
+                          const alreadyInLab = currentLabMemberUids.has(u.uid);
+                          return (
+                            <Pressable
+                              key={u.uid}
+                              accessibilityRole="button"
+                              disabled={saving || alreadyInLab}
+                              onPress={() => void handleSingleAssign(u.email)}
+                              style={[
+                                styles.quickUserRow,
+                                { backgroundColor: palette.surfaceSubtle },
+                                alreadyInLab && styles.quickUserDisabled,
+                              ]}
+                            >
+                              <View style={styles.flex1}>
+                                <Text style={[styles.quickUserName, { color: palette.ink }]}>
+                                  {u.nama}
+                                </Text>
+                                <Text style={[styles.quickUserSub, { color: palette.inkMuted }]}>
+                                  {u.nomorInduk || '-'} · {u.email}
+                                </Text>
+                              </View>
+                              <Text
+                                style={[
+                                  alreadyInLab ? styles.quickAddedText : styles.quickAddText,
+                                  { color: alreadyInLab ? palette.inkMuted : palette.ink },
+                                ]}
+                              >
+                                {alreadyInLab ? 'Sudah di lab' : '+ Tambah'}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                ) : (
+                  <View style={styles.sectionStack}>
+                    <View
+                      style={[
+                        styles.card,
+                        { backgroundColor: palette.surface, borderColor: palette.border },
+                      ]}
+                    >
+                      <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                        2. Bulk Insert {roleLabel} ke Lab
+                      </Text>
+                      <View style={styles.rowGap}>
+                        <View style={styles.flex1}>
+                          <PrimaryButton
+                            label={`Unduh Template CSV`}
+                            tone="neutral"
+                            onPress={() => void handleDownloadTemplate()}
+                          />
+                        </View>
+                        <View style={styles.flex1}>
+                          <PrimaryButton
+                            label="Muat Contoh CSV"
+                            tone="neutral"
+                            onPress={() => setCsvText(getCsvDemoSample(csvType))}
+                          />
+                        </View>
+                      </View>
+
+                      <TextInput
+                        multiline
+                        value={csvText}
+                        onChangeText={setCsvText}
+                        placeholder={`email,${activeTab === 'asprak' ? 'kode' : 'nim'},nama`}
+                        placeholderTextColor={palette.inkMuted}
+                        autoCapitalize="none"
+                        style={[
+                          styles.csvInput,
+                          {
+                            backgroundColor: palette.surfaceSubtle,
+                            borderColor: palette.borderStrong,
+                            color: palette.ink,
+                          },
+                        ]}
+                      />
+
+                      <PrimaryButton
+                        label="Muat ke Daftar Preview"
+                        tone="accent"
+                        onPress={handleParseBulk}
+                      />
+                    </View>
+
+                    {reviewRows.length > 0 ? (
+                      <BulkReviewList
+                        type={csvType}
+                        rows={reviewRows}
+                        saving={saving}
+                        submitLabelPrefix={`Simpan ${roleLabel}`}
+                        onChangeRows={setReviewRows}
+                        onSubmit={(accepted) => void handleSubmitBulk(accepted)}
+                      />
+                    ) : null}
+                  </View>
+                )}
+              </View>
+            ) : (
+              <View style={styles.sectionStack}>
+                <View
+                  style={[
+                    styles.infoBanner,
+                    { backgroundColor: palette.infoBg, borderColor: palette.infoBorder },
+                  ]}
+                >
+                  <Text style={[styles.infoBannerText, { color: palette.infoInk }]}>
+                    Perpindahan hanya memindahkan praktikan atau Asprak/Aslab antar laboratorium; jadwal sesi tidak berubah.
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                    1. Jenis Anggota yang Dipindah
+                  </Text>
+                  <View style={styles.subModeRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setMoveRole('praktikan');
+                        setSelectedMemberUid('');
+                      }}
+                      style={[
+                        styles.subModeBtn,
+                        {
+                          backgroundColor:
+                            moveRole === 'praktikan' ? palette.primaryBg : palette.surfaceSubtle,
+                          borderColor:
+                            moveRole === 'praktikan' ? palette.primaryBg : palette.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.subModeText,
+                          {
+                            color:
+                              moveRole === 'praktikan' ? palette.primaryInk : palette.inkMuted,
+                          },
+                        ]}
+                      >
+                        Praktikan
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        setMoveRole('staff');
+                        setSelectedMemberUid('');
+                      }}
+                      style={[
+                        styles.subModeBtn,
+                        {
+                          backgroundColor:
+                            moveRole === 'staff' ? palette.primaryBg : palette.surfaceSubtle,
+                          borderColor: moveRole === 'staff' ? palette.primaryBg : palette.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.subModeText,
+                          { color: moveRole === 'staff' ? palette.primaryInk : palette.inkMuted },
+                        ]}
+                      >
+                        Asprak / Aslab
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <Text style={[styles.subLabel, { color: palette.inkSoft }]}>
+                    2. Laboratorium Asal
+                  </Text>
+                  {renderLabChips(activeFromLabId, (id) => {
+                    setFromLabId(id);
+                    setSelectedMemberUid('');
+                    if (toLabId === id) setToLabId('');
+                  })}
+
+                  <Text style={[styles.subLabel, { color: palette.inkSoft }]}>
+                    3. Pilih Anggota dari Lab Asal
+                  </Text>
+                  {labMembersForMove.length === 0 ? (
+                    <Text style={[styles.helperNote, { color: palette.inkMuted }]}>
+                      Belum ada anggota {moveRole === 'praktikan' ? 'Praktikan' : 'Asprak/Aslab'} di lab ini.
+                    </Text>
+                  ) : (
+                    <View style={styles.quickList}>
+                      {labMembersForMove.map((m) => {
+                        const selected = selectedMemberUid === m.uid;
+                        return (
+                          <Pressable
+                            key={m.id}
+                            accessibilityRole="button"
+                            onPress={() => setSelectedMemberUid(m.uid)}
+                            style={[
+                              styles.quickUserRow,
+                              {
+                                backgroundColor: selected
+                                  ? palette.accentSoftBg
+                                  : palette.surfaceSubtle,
+                              },
+                            ]}
+                          >
+                            <View style={styles.flex1}>
+                              <Text style={[styles.quickUserName, { color: palette.ink }]}>
+                                {m.nama}
+                              </Text>
+                              <Text style={[styles.quickUserSub, { color: palette.inkMuted }]}>
+                                {m.role === 'asisten' ? 'ASPRAK' : m.role.toUpperCase()} · {m.nomorInduk} · {m.email}
+                              </Text>
+                            </View>
+                            <Text style={[styles.quickAddText, { color: palette.ink }]}>
+                              {selected ? 'Dipilih' : 'Pilih'}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
+
+                  <Text style={[styles.subLabel, { color: palette.inkSoft }]}>
+                    4. Laboratorium Tujuan
+                  </Text>
+                  {renderLabChips(activeToLabId, setToLabId, activeFromLabId)}
+
+                  <PrimaryButton
+                    label="Pindahkan Anggota"
+                    tone="accent"
+                    loading={saving}
+                    onPress={() => void handleMove()}
+                  />
+                </View>
+              </View>
+            )}
+
             {errorMsg ? <ErrorBanner message={errorMsg} /> : null}
             {noticeMsg ? (
-              <View style={styles.noticeBox}>
-                <Text style={styles.noticeText}>✅ {noticeMsg}</Text>
+              <View
+                style={[
+                  styles.infoBanner,
+                  { backgroundColor: palette.successBg, borderColor: palette.successBorder },
+                ]}
+              >
+                <Text style={[styles.infoBannerText, { color: palette.successInk }]}>
+                  {noticeMsg}
+                </Text>
               </View>
             ) : null}
             {summary ? (
-              <View style={styles.summaryBox}>
-                <Text style={styles.summaryTitle}>
-                  Ringkasan: {summary.succeeded} berhasil · {summary.failed.length} gagal
+              <View
+                style={[
+                  styles.card,
+                  { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+                ]}
+              >
+                <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                  Ringkasan Operasi: {summary.succeeded} berhasil · {summary.failed.length} gagal
                 </Text>
                 {summary.failed.map((f, i) => (
-                  <Text key={`${f.label}-${i}`} style={styles.summaryFailItem}>
+                  <Text key={`${f.label}-${i}`} style={[styles.helperNote, { color: palette.dangerInk }]}>
                     • {f.label}: {f.reason}
                   </Text>
                 ))}
               </View>
             ) : null}
-
-            {activeTab === 'pindah' ? renderMoveTab() : renderAssignTab()}
           </ScrollView>
         </KeyboardAvoidingView>
       )}
@@ -612,145 +806,85 @@ export default function AslabDistributionScreen() {
       <ConfirmSheet
         visible={memberToRemove !== null}
         title="Keluarkan anggota dari lab?"
-        message={`"${memberToRemove?.nama ?? ''}" akan dikeluarkan dari laboratorium ini beserta keanggotaan kelas pendampingnya. Jadwal sesi praktikum tidak akan berubah.`}
+        message={`"${memberToRemove?.nama ?? ''}" akan dikeluarkan dari lab ini (jadwal sesi tetap utuh).`}
         confirmLabel="Ya, Keluarkan"
         loading={saving}
         onConfirm={() => void handleConfirmRemove()}
         onCancel={() => setMemberToRemove(null)}
       />
-    </SafeAreaView>
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  tabsBar: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  tabPill: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-  },
-  tabPillActive: { backgroundColor: colors.asisten },
-  tabText: { fontSize: 13, fontWeight: '700', color: colors.label },
-  tabTextActive: { color: '#FFFFFF' },
-  scrollContent: { padding: 16, gap: 12, paddingBottom: 36 },
-  sectionStack: { gap: 12 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
-  subLabel: { fontSize: 13, fontWeight: '700', color: colors.label, marginTop: 4 },
-  helperNote: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
-  chipsRow: { gap: 8, paddingVertical: 2 },
+  flex1: { flex: 1 },
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  chipsRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.border,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
   },
-  chipActive: { backgroundColor: '#EDE9FE', borderColor: colors.asisten },
-  chipText: { fontSize: 12, fontWeight: '700', color: colors.label },
-  chipTextActive: { color: '#6D28D9' },
-  memberChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  content: { padding: 14, paddingBottom: 36, gap: 14 },
+  sectionStack: { gap: 14 },
+  card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  helperNote: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  subLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13, marginTop: 4 },
+  memberChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   memberBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#F1F5F9',
-    borderRadius: 8,
-    paddingLeft: 8,
-    paddingRight: 4,
-    paddingVertical: 4,
+    gap: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  memberBadgeText: { fontSize: 11, fontWeight: '600', color: colors.label },
-  memberRemoveBtn: {
-    backgroundColor: colors.dangerBg,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+  memberBadgeText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
-  memberRemoveText: { fontSize: 11, fontWeight: '700', color: colors.dangerText },
-  subModeRow: { flexDirection: 'row', gap: 8 },
+  memberRemoveText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  subModeRow: { flexDirection: 'row', gap: 10 },
   subModeBtn: {
     flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
+    paddingVertical: 10,
     alignItems: 'center',
   },
-  subModeBtnActive: { backgroundColor: '#EDE9FE', borderColor: colors.asisten },
-  subModeText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  subModeTextActive: { color: '#6D28D9' },
+  subModeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
   quickList: { gap: 8 },
   quickUserRow: {
+    borderRadius: 16,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  quickUserSelected: { backgroundColor: '#EDE9FE', borderColor: colors.asisten },
   quickUserDisabled: { opacity: 0.65 },
-  quickUserName: { fontSize: 13, fontWeight: '700', color: colors.text },
-  quickUserSub: { fontSize: 11, color: colors.textMuted },
-  quickAddText: { fontSize: 12, fontWeight: '800', color: colors.asisten },
-  quickAddedText: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
+  quickUserName: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  quickUserSub: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  quickAddText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  quickAddedText: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  rowGap: { flexDirection: 'row', gap: 10 },
   csvInput: {
-    minHeight: 100,
-    maxHeight: 170,
-    backgroundColor: colors.bg,
+    minHeight: 110,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: 10,
     padding: 12,
     fontSize: 12,
-    color: colors.text,
+    fontFamily: FontFamilies.mono,
     textAlignVertical: 'top',
   },
-  infoBanner: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 12,
-    padding: 12,
-  },
-  infoBannerText: { fontSize: 12, fontWeight: '600', color: '#1E40AF', lineHeight: 18 },
-  noticeBox: {
-    backgroundColor: '#DCFCE7',
-    borderWidth: 1,
-    borderColor: '#86EFAC',
-    borderRadius: 10,
-    padding: 10,
-  },
-  noticeText: { fontSize: 12, fontWeight: '700', color: '#166534' },
-  summaryBox: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 12,
-    gap: 4,
-  },
-  summaryTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
-  summaryFailItem: { fontSize: 12, color: colors.dangerText },
-  row: { flexDirection: 'row', gap: 10 },
-  flex1: { flex: 1 },
+  infoBanner: { borderRadius: 16, borderWidth: 1, padding: 13 },
+  infoBannerText: { fontFamily: FontFamilies.sansMedium, fontSize: 13, lineHeight: 19 },
 });

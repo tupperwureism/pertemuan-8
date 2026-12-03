@@ -1,23 +1,35 @@
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
 
-import { LoadingState } from '@/components/screen-kit';
+import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ThemeModeProvider, useThemeMode } from '@/context/ThemeModeContext';
 
 /**
  * Guard route berdasarkan status auth (bukan sekadar menyembunyikan tombol):
  * - signedOut      -> hanya login/register
  * - profileMissing / profileError -> hanya akun-bermasalah
- * - ready          -> aplikasi; guard role ada di asisten/_layout.tsx dan praktikan/_layout.tsx
+ * - ready          -> aplikasi; guard role ada di asisten/_layout.tsx, aslab/_layout.tsx, dan praktikan/_layout.tsx
  */
 function RootNavigator() {
   const { status, initializing, registering } = useAuth();
+  const { mode, palette } = useThemeMode();
+  const [fontsLoaded, fontError] = useFonts({
+    'Newsreader-Medium': require('../../assets/fonts/Newsreader-Medium.ttf'),
+    'Newsreader-SemiBold': require('../../assets/fonts/Newsreader-SemiBold.ttf'),
+    'InstrumentSans-Regular': require('../../assets/fonts/InstrumentSans-Regular.ttf'),
+    'InstrumentSans-Medium': require('../../assets/fonts/InstrumentSans-Medium.ttf'),
+    'InstrumentSans-SemiBold': require('../../assets/fonts/InstrumentSans-SemiBold.ttf'),
+  });
 
-  // Loader layar penuh hanya saat cold start dan saat profil dimuat setelah login. Selama registrasi,
-  // layar daftar tetap tampil agar kegagalan (mis. rules menolak) dapat ditampilkan ke pengguna.
-  if (initializing || (status === 'loading' && !registering)) {
-    return <LoadingState label="Memeriksa sesi login…" />;
+  if ((!fontsLoaded && !fontError) || initializing || (status === 'loading' && !registering)) {
+    return (
+      <>
+        <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+        <WorkspaceSkeleton label="Memeriksa sesi login..." />
+      </>
+    );
   }
 
   const signedOut = status === 'signedOut' || (status === 'loading' && registering);
@@ -25,44 +37,44 @@ function RootNavigator() {
   const ready = status === 'ready';
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: '#F8FAFC' },
-        animation: 'slide_from_right',
-      }}
-    >
-      <Stack.Protected guard={signedOut}>
-        <Stack.Screen name="login" options={{ title: 'Masuk' }} />
-        <Stack.Screen name="register" options={{ title: 'Daftar Praktikan' }} />
-      </Stack.Protected>
+    <ThemeProvider value={mode === 'dark' ? DarkTheme : DefaultTheme}>
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: palette.canvas },
+          animation: 'slide_from_right',
+        }}
+      >
+        <Stack.Protected guard={signedOut}>
+          <Stack.Screen name="login" options={{ title: 'Masuk' }} />
+          <Stack.Screen name="register" options={{ title: 'Daftar Praktikan' }} />
+        </Stack.Protected>
 
-      <Stack.Protected guard={needsAttention}>
-        <Stack.Screen name="akun-bermasalah" options={{ title: 'Akun Bermasalah' }} />
-      </Stack.Protected>
+        <Stack.Protected guard={needsAttention}>
+          <Stack.Screen name="akun-bermasalah" options={{ title: 'Akun Bermasalah' }} />
+        </Stack.Protected>
 
-      <Stack.Protected guard={ready}>
-        <Stack.Screen name="index" options={{ title: 'Beranda' }} />
-        <Stack.Screen name="jadwal/index" options={{ title: 'Daftar Jadwal' }} />
-        <Stack.Screen name="peta/index" options={{ title: 'Peta Lab' }} />
-        <Stack.Screen name="asisten" />
-        <Stack.Screen name="aslab" />
-        <Stack.Screen name="praktikan" />
-        <Stack.Screen name="explore" />
-      </Stack.Protected>
-    </Stack>
+        <Stack.Protected guard={ready}>
+          <Stack.Screen name="index" options={{ title: 'Beranda' }} />
+          <Stack.Screen name="jadwal/index" options={{ title: 'Daftar Jadwal' }} />
+          <Stack.Screen name="peta/index" options={{ title: 'Peta Lab' }} />
+          <Stack.Screen name="asisten" />
+          <Stack.Screen name="aslab" />
+          <Stack.Screen name="praktikan" />
+          <Stack.Screen name="explore" />
+        </Stack.Protected>
+      </Stack>
+    </ThemeProvider>
   );
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
   return (
-    <AuthProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <StatusBar style="dark" />
+    <ThemeModeProvider>
+      <AuthProvider>
         <RootNavigator />
-      </ThemeProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </ThemeModeProvider>
   );
 }

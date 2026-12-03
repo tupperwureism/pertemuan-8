@@ -1,19 +1,22 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
+import { PlatformWebView } from '@/components/platform-webview';
 import {
-  colors,
   EmptyState,
   ErrorBanner,
   ErrorState,
   LoadingState,
   PrimaryButton,
-  ScreenHeader,
 } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useFine, useFineTransactions } from '@/hooks/use-payments';
 import { getErrorMessage } from '@/services/authService';
 import {
@@ -25,42 +28,6 @@ import {
 } from '@/services/paymentService';
 import type { FineDoc, PaymentStatus, PaymentTransactionDoc } from '@/types/firebase';
 
-function getStatusBadge(fine: FineDoc, latestTx: PaymentTransactionDoc | null): {
-  label: string;
-  bg: string;
-  border: string;
-  text: string;
-} {
-  const effective = fine.status === 'PAID' ? 'success' : (latestTx?.status ?? fine.latestPaymentStatus);
-  if (effective === 'success') {
-    return { label: 'Lunas (success)', bg: '#DCFCE7', border: '#86EFAC', text: '#166534' };
-  }
-  if (effective === 'pending') {
-    return {
-      label: 'Menunggu Pembayaran (pending)',
-      bg: '#FEF3C7',
-      border: '#FDE68A',
-      text: '#92400E',
-    };
-  }
-  if (effective === 'failed') {
-    return { label: 'Gagal (failed)', bg: '#FEE2E2', border: '#FCA5A5', text: '#991B1B' };
-  }
-  return { label: 'Belum Dibayar', bg: '#FEE2E2', border: '#FCA5A5', text: '#991B1B' };
-}
-
-function getTxStatusLabel(status: PaymentStatus): { label: string; bg: string; text: string } {
-  switch (status) {
-    case 'success':
-      return { label: 'success', bg: '#DCFCE7', text: '#166534' };
-    case 'failed':
-      return { label: 'failed', bg: '#FEE2E2', text: '#991B1B' };
-    case 'pending':
-    default:
-      return { label: 'pending', bg: '#FEF3C7', text: '#92400E' };
-  }
-}
-
 export default function PayFineScreen() {
   const params = useLocalSearchParams<{ fineId?: string | string[] }>();
   const fineId = (Array.isArray(params.fineId) ? params.fineId[0] : params.fineId) ?? '';
@@ -69,6 +36,7 @@ export default function PayFineScreen() {
 
 function PayFineContent({ fineId }: { fineId: string }) {
   const { uid } = useAuth();
+  const { palette } = useThemeMode();
   const { data: fine, loading: fineLoading, error: fineError, retry: retryFine } = useFine(fineId);
   const { data: transactions } = useFineTransactions(fineId, uid);
 
@@ -155,52 +123,79 @@ function PayFineContent({ fineId }: { fineId: string }) {
     setWebViewOpen(true);
   };
 
-  const handleWebViewMessage = (event: WebViewMessageEvent) => {
+  const handleWebViewMessage = (rawData: string) => {
     try {
-      const payload = JSON.parse(event.nativeEvent.data) as { type?: unknown };
+      const payload = JSON.parse(rawData) as { type?: unknown };
       if (payload?.type === 'SNAP_FINISHED') {
         closeWebViewAndSync(activeOrderId ?? fine?.latestOrderId ?? null);
       }
     } catch {
-      // Abaikan pesan non-JSON dari halaman eksternal Midtrans.
+      // Abaikan pesan non-JSON dari halaman Midtrans.
     }
+  };
+
+  const getStatusBadge = (targetFine: FineDoc, latestTx: PaymentTransactionDoc | null) => {
+    const effective =
+      targetFine.status === 'PAID'
+        ? 'success'
+        : (latestTx?.status ?? targetFine.latestPaymentStatus);
+    if (effective === 'success') {
+      return { label: 'Lunas (success)', bg: palette.successBg, text: palette.successInk };
+    }
+    if (effective === 'pending') {
+      return {
+        label: 'Menunggu Pembayaran (pending)',
+        bg: palette.warningBg,
+        text: palette.warningInk,
+      };
+    }
+    if (effective === 'failed') {
+      return { label: 'Gagal (failed)', bg: palette.dangerBg, text: palette.dangerInk };
+    }
+    return { label: 'Belum Dibayar', bg: palette.dangerBg, text: palette.dangerInk };
+  };
+
+  const getTxStatusBadge = (status: PaymentStatus) => {
+    if (status === 'success') return { label: 'success', bg: palette.successBg, text: palette.successInk };
+    if (status === 'failed') return { label: 'failed', bg: palette.dangerBg, text: palette.dangerInk };
+    return { label: 'pending', bg: palette.warningBg, text: palette.warningInk };
   };
 
   if (fineLoading) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Pembayaran Denda" onBack={goBack} />
-        <LoadingState label="Memuat detail tagihan denda..." />
-      </SafeAreaView>
+      <QuestShell activeNav="denda" title="Pembayaran Denda" onBack={goBack} roleOverride="praktikan">
+        <DetailSkeleton label="Memuat detail tagihan denda..." />
+      </QuestShell>
     );
   }
 
   if (fineError) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Pembayaran Denda" onBack={goBack} />
-        <ErrorState message={getErrorMessage(fineError)} onRetry={retryFine} />
-      </SafeAreaView>
+      <QuestShell activeNav="denda" title="Pembayaran Denda" onBack={goBack} roleOverride="praktikan">
+        <View style={styles.centerWrap}>
+          <ErrorState message={getErrorMessage(fineError)} onRetry={retryFine} />
+        </View>
+      </QuestShell>
     );
   }
 
   if (!fine) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScreenHeader title="Pembayaran Denda" onBack={goBack} />
-        <EmptyState
-          icon="?"
-          title="Tagihan tidak ditemukan"
-          subtitle="Tagihan denda tersebut tidak tersedia atau Anda tidak memiliki akses."
-          action={
-            <PrimaryButton
-              label="Kembali ke Daftar Denda"
-              tone="praktikan"
-              onPress={() => router.replace('/praktikan/denda' as Href)}
-            />
-          }
-        />
-      </SafeAreaView>
+      <QuestShell activeNav="denda" title="Pembayaran Denda" onBack={goBack} roleOverride="praktikan">
+        <View style={styles.centerWrap}>
+          <EmptyState
+            icon="?"
+            title="Tagihan tidak ditemukan"
+            subtitle="Tagihan denda tersebut tidak tersedia atau Anda tidak memiliki akses."
+            action={
+              <PrimaryButton
+                label="Kembali ke Daftar Denda"
+                onPress={() => router.replace('/praktikan/denda' as Href)}
+              />
+            }
+          />
+        </View>
+      </QuestShell>
     );
   }
 
@@ -216,145 +211,158 @@ function PayFineContent({ fineId }: { fineId: string }) {
   const latestSuccessTx = txList.find((tx) => tx.status === 'success') ?? null;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Pembayaran Denda" onBack={goBack} />
-
+    <QuestShell
+      activeNav="denda"
+      title="Pembayaran Denda"
+      subtitle={fine.sessionTitle}
+      onBack={goBack}
+      roleOverride="praktikan"
+    >
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.card}>
-          <View style={styles.cardTopRow}>
-            <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-              <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={styles.topRow}>
+            <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+              <Text style={[styles.badgeText, { color: badge.text }]}>{badge.label}</Text>
             </View>
-            <Text style={styles.lateChip}>Terlambat {fine.lateMinutes} menit</Text>
+            <Text style={[styles.lateText, { color: palette.inkMuted }]}>
+              Terlambat {fine.lateMinutes} menit
+            </Text>
           </View>
 
-          <Text style={styles.sessionTitle}>{fine.sessionTitle}</Text>
-          <Text style={styles.labSubtitle}>{fine.labName || 'Laboratorium Praktikum'}</Text>
+          <Text style={[styles.sessionTitle, { color: palette.ink }]}>{fine.sessionTitle}</Text>
+          <Text style={[styles.labSub, { color: palette.inkMuted }]}>
+            {fine.labName || 'Laboratorium Praktikum'}
+          </Text>
 
-          <View style={styles.divider} />
-
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Tanggal tagihan</Text>
-            <Text style={styles.detailValue}>{formatDateTimeWib(fine.issuedAt)}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Nominal denda</Text>
-            <Text style={styles.amountLarge}>{formatRupiah(fine.amount)}</Text>
+          <View style={[styles.summaryBox, { backgroundColor: palette.surfaceSubtle }]}>
+            <View style={styles.flex1}>
+              <Text style={[styles.metaLabel, { color: palette.inkMuted }]}>Tanggal tagihan</Text>
+              <Text style={[styles.metaValue, { color: palette.ink }]}>
+                {formatDateTimeWib(fine.issuedAt)}
+              </Text>
+            </View>
+            <View style={styles.amountRight}>
+              <Text style={[styles.metaLabel, { color: palette.inkMuted }]}>Nominal denda</Text>
+              <Text style={[styles.amountLarge, { color: palette.ink }]}>
+                {formatRupiah(fine.amount)}
+              </Text>
+            </View>
           </View>
         </View>
 
         {actionError ? <ErrorBanner message={actionError} /> : null}
         {syncNotice ? (
-          <View style={styles.infoBanner}>
-            <Text style={styles.infoBannerText}>{syncNotice}</Text>
+          <View
+            style={[
+              styles.infoBanner,
+              { backgroundColor: palette.infoBg, borderColor: palette.infoBorder },
+            ]}
+          >
+            <Text style={[styles.infoBannerText, { color: palette.infoInk }]}>{syncNotice}</Text>
           </View>
         ) : null}
 
         {fine.status === 'PAID' ? (
-          <View style={styles.paidCard}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: palette.successBg, borderColor: palette.successBorder },
+            ]}
+          >
             <View style={styles.paidHeader}>
-              <View style={styles.paidIcon}>
-                <Text style={styles.paidIconText}>✓</Text>
+              <View style={[styles.iconCircle, { backgroundColor: palette.surface }]}>
+                <MonolineIcon name="check" size={20} color={palette.successInk} animate />
               </View>
               <View style={styles.flex1}>
-                <Text style={styles.paidTitle}>Pembayaran Lunas</Text>
-                <Text style={styles.paidSubtitle}>
+                <Text style={[styles.paidTitle, { color: palette.successInk }]}>
+                  Pembayaran Lunas
+                </Text>
+                <Text style={[styles.paidSub, { color: palette.successInk }]}>
                   Diverifikasi pada{' '}
                   {formatDateTimeWib(fine.paidAt ?? latestSuccessTx?.settledAt)}
                 </Text>
               </View>
             </View>
 
-            <View style={styles.paidMetaBox}>
-              <View style={styles.detailRow}>
-                <Text style={styles.paidMetaLabel}>Nominal terbayar</Text>
-                <Text style={styles.paidMetaValue}>{formatRupiah(fine.amount)}</Text>
-              </View>
+            <View style={[styles.paidMeta, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.metaValue, { color: palette.ink }]}>
+                Nominal terbayar: {formatRupiah(fine.amount)}
+              </Text>
               {latestSuccessTx?.paymentType ? (
-                <View style={styles.detailRow}>
-                  <Text style={styles.paidMetaLabel}>Metode bayar</Text>
-                  <Text style={styles.paidMetaValue}>
-                    {formatPaymentMethod(latestSuccessTx.paymentType)}
-                  </Text>
-                </View>
+                <Text style={[styles.metaLabel, { color: palette.inkMuted }]}>
+                  Metode bayar: {formatPaymentMethod(latestSuccessTx.paymentType)}
+                </Text>
               ) : null}
               {currentOrderId ? (
-                <View style={styles.detailRow}>
-                  <Text style={styles.paidMetaLabel}>ID Order</Text>
-                  <Text style={styles.paidMetaValue} numberOfLines={1}>
-                    {currentOrderId}
-                  </Text>
-                </View>
+                <Text style={[styles.metaLabel, { color: palette.inkMuted }]} numberOfLines={1}>
+                  ID Order: {currentOrderId}
+                </Text>
               ) : null}
             </View>
 
-            <View style={styles.attendanceRuleNote}>
-              <Text style={styles.attendanceRuleText}>
-                Pembayaran denda berhasil diverifikasi server. Status kehadiran pada sesi ini tetap tercatat sebagai Terlambat.
-              </Text>
-            </View>
+            <Text style={[styles.paidRule, { color: palette.successInk }]}>
+              Pembayaran diverifikasi server. Status kehadiran sesi ini tetap tercatat Terlambat.
+            </Text>
 
-            <View style={styles.buttonStack}>
+            <View style={styles.actionStack}>
               <PrimaryButton
                 label="Lihat Riwayat Pembayaran"
-                tone="praktikan"
                 onPress={() => router.replace('/praktikan/denda?tab=riwayat' as Href)}
               />
               <PrimaryButton label="Kembali" tone="neutral" onPress={goBack} />
             </View>
           </View>
         ) : (
-          <View style={styles.actionCard}>
+          <View
+            style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
             {effectiveStatus === 'failed' ? (
               <>
-                <View style={styles.failedBanner}>
-                  <Text style={styles.failedTitle}>Transaksi sebelumnya gagal</Text>
-                  <Text style={styles.failedText}>
-                    Pembayaran dibatalkan, ditolak, atau kedaluwarsa
-                    {latestTx?.midtransTransactionStatus
-                      ? ` (${latestTx.midtransTransactionStatus})`
-                      : ''}
-                    . Buat transaksi baru untuk menyelesaikan tagihan.
+                <View style={[styles.alertPanel, { backgroundColor: palette.dangerBg }]}>
+                  <Text style={[styles.alertTitle, { color: palette.dangerInk }]}>
+                    Transaksi sebelumnya gagal
+                  </Text>
+                  <Text style={[styles.alertBody, { color: palette.dangerInk }]}>
+                    Pembayaran dibatalkan atau kedaluwarsa. Buat transaksi baru untuk menyelesaikan tagihan.
                   </Text>
                 </View>
                 <PrimaryButton
                   label="Coba Bayar Lagi"
-                  tone="praktikan"
+                  tone="accent"
                   loading={creating}
                   onPress={() => void handleStartPayment()}
                 />
               </>
             ) : effectiveStatus === 'pending' ? (
               <>
-                <View style={styles.pendingBanner}>
-                  <Text style={styles.pendingTitle}>Menunggu verifikasi pembayaran</Text>
-                  <Text style={styles.pendingText}>
+                <View style={[styles.alertPanel, { backgroundColor: palette.warningBg }]}>
+                  <Text style={[styles.alertTitle, { color: palette.warningInk }]}>
+                    Menunggu verifikasi pembayaran
+                  </Text>
+                  <Text style={[styles.alertBody, { color: palette.warningInk }]}>
                     Selesaikan pembayaran di Midtrans, lalu tekan Periksa Status Pembayaran bila status belum otomatis berubah.
                   </Text>
-                  {currentOrderId ? (
-                    <Text style={styles.pendingOrder}>Order: {currentOrderId}</Text>
-                  ) : null}
                 </View>
 
-                <View style={styles.buttonStack}>
+                <View style={styles.actionStack}>
                   {currentOrderId ? (
                     <PrimaryButton
                       label="Periksa Status Pembayaran"
-                      tone="praktikan"
+                      tone="accent"
                       loading={syncing}
                       disabled={creating}
                       onPress={() => void runSync(currentOrderId)}
                     />
                   ) : null}
                   {resumeUrl ? (
-                    <Pressable
-                      accessibilityRole="button"
+                    <PrimaryButton
+                      label="Lanjutkan Halaman Midtrans"
+                      tone="praktikan"
                       disabled={creating || syncing}
                       onPress={() => handleResumeWebView(resumeUrl, currentOrderId)}
-                      style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.outlineButtonText}>Lanjutkan Halaman Midtrans</Text>
-                    </Pressable>
+                    />
                   ) : null}
                   <PrimaryButton
                     label="Buat Transaksi Baru"
@@ -367,12 +375,12 @@ function PayFineContent({ fineId }: { fineId: string }) {
               </>
             ) : (
               <>
-                <Text style={styles.actionHint}>
-                  Pembayaran dilakukan lewat Midtrans Sandbox. Status lunas hanya dikonfirmasi setelah verifikasi server.
+                <Text style={[styles.hintBody, { color: palette.inkMuted }]}>
+                  Pembayaran dilakukan melalui Midtrans Sandbox. Status lunas hanya dikonfirmasi setelah verifikasi server.
                 </Text>
                 <PrimaryButton
                   label="Bayar via Midtrans"
-                  tone="praktikan"
+                  tone="accent"
                   loading={creating}
                   onPress={() => void handleStartPayment()}
                 />
@@ -382,23 +390,30 @@ function PayFineContent({ fineId }: { fineId: string }) {
         )}
 
         {txList.length > 0 ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Riwayat Percobaan Transaksi ({txList.length})</Text>
+          <View
+            style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <Text style={[styles.sectionHeading, { color: palette.ink }]}>
+              Riwayat Percobaan Transaksi ({txList.length})
+            </Text>
             {txList.map((tx) => {
-              const txMeta = getTxStatusLabel(tx.status);
+              const txMeta = getTxStatusBadge(tx.status);
               return (
-                <View key={tx.id} style={styles.txRow}>
+                <View
+                  key={tx.id}
+                  style={[styles.txRow, { backgroundColor: palette.surfaceSubtle }]}
+                >
                   <View style={styles.flex1}>
-                    <Text style={styles.txOrderText} numberOfLines={1}>
+                    <Text style={[styles.txOrder, { color: palette.ink }]} numberOfLines={1}>
                       {tx.orderId}
                     </Text>
-                    <Text style={styles.txSubText}>
+                    <Text style={[styles.txSub, { color: palette.inkMuted }]}>
                       {formatDateTimeWib(tx.settledAt ?? tx.createdAt)}
                       {tx.paymentType ? ` · ${formatPaymentMethod(tx.paymentType)}` : ''}
                     </Text>
                   </View>
-                  <View style={[styles.txPill, { backgroundColor: txMeta.bg }]}>
-                    <Text style={[styles.txPillText, { color: txMeta.text }]}>{txMeta.label}</Text>
+                  <View style={[styles.badge, { backgroundColor: txMeta.bg }]}>
+                    <Text style={[styles.badgeText, { color: txMeta.text }]}>{txMeta.label}</Text>
                   </View>
                 </View>
               );
@@ -412,27 +427,52 @@ function PayFineContent({ fineId }: { fineId: string }) {
         animationType="slide"
         onRequestClose={() => closeWebViewAndSync(currentOrderId)}
       >
-        <SafeAreaView style={styles.webViewSafeArea} edges={['top', 'bottom']}>
-          <View style={styles.webViewHeader}>
+        <SafeAreaView
+          style={[styles.webViewSafe, { backgroundColor: palette.surface }]}
+          edges={['top', 'bottom']}
+        >
+          <View
+            style={[
+              styles.webViewHeader,
+              { backgroundColor: palette.surface, borderBottomColor: palette.border },
+            ]}
+          >
             <View style={styles.flex1}>
-              <Text style={styles.webViewTitle}>Pembayaran Midtrans</Text>
+              <Text style={[styles.webViewTitle, { color: palette.ink }]}>
+                Pembayaran Midtrans
+              </Text>
               {currentOrderId ? (
-                <Text style={styles.webViewSubtitle} numberOfLines={1}>
+                <Text style={[styles.webViewSubtitle, { color: palette.inkMuted }]} numberOfLines={1}>
                   {currentOrderId}
                 </Text>
               ) : null}
             </View>
+
+            {Platform.OS === 'web' && webViewUrl ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  if (typeof window !== 'undefined') window.open(webViewUrl, '_blank', 'noopener');
+                }}
+                style={[styles.webViewActionBtn, { backgroundColor: palette.surfaceSubtle }]}
+              >
+                <Text style={[styles.webViewActionText, { color: palette.ink }]}>Buka Tab</Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               onPress={() => closeWebViewAndSync(currentOrderId)}
-              style={({ pressed }) => [styles.webViewCloseButton, pressed && styles.pressed]}
+              style={[styles.webViewCloseBtn, { backgroundColor: palette.primaryBg }]}
             >
-              <Text style={styles.webViewCloseText}>Tutup</Text>
+              <Text style={[styles.webViewCloseText, { color: palette.primaryInk }]}>
+                Selesai / Tutup
+              </Text>
             </Pressable>
           </View>
 
           {webViewError ? (
-            <View style={styles.webViewErrorWrap}>
+            <View style={styles.centerWrap}>
               <ErrorState
                 message={webViewError}
                 onRetry={() => {
@@ -442,11 +482,10 @@ function PayFineContent({ fineId }: { fineId: string }) {
               />
             </View>
           ) : webViewUrl ? (
-            <WebView
+            <PlatformWebView
               key={`${webViewUrl}-${webViewReloadKey}`}
+              title="Midtrans Snap"
               source={{ uri: webViewUrl }}
-              javaScriptEnabled
-              domStorageEnabled
               startInLoadingState
               renderLoading={() => (
                 <View style={styles.webViewLoading}>
@@ -454,371 +493,160 @@ function PayFineContent({ fineId }: { fineId: string }) {
                 </View>
               )}
               onMessage={handleWebViewMessage}
-              onShouldStartLoadWithRequest={(request) => {
-                const url = request.url ?? '';
-                if (!url || /^https?:\/\//i.test(url) || url === 'about:blank') {
-                  return true;
-                }
+              onShouldStartLoad={(url) => {
+                if (!url || /^https?:\/\//i.test(url) || url === 'about:blank') return true;
                 void Linking.canOpenURL(url).then((supported) => {
-                  if (supported) {
-                    void Linking.openURL(url);
-                  }
+                  if (supported) void Linking.openURL(url);
                 });
                 return false;
               }}
-              onError={(event) => {
-                setWebViewError(
-                  event.nativeEvent.description || 'Halaman pembayaran Midtrans gagal dimuat.',
-                );
-              }}
-              onHttpError={(event) => {
-                if (event.nativeEvent.statusCode >= 500) {
-                  setWebViewError(`Server pembayaran merespons HTTP ${event.nativeEvent.statusCode}.`);
+              onError={(description) =>
+                setWebViewError(description || 'Halaman pembayaran Midtrans gagal dimuat.')
+              }
+              onHttpError={(statusCode) => {
+                if (statusCode >= 500) {
+                  setWebViewError(`Server pembayaran merespons HTTP ${statusCode}.`);
                 }
               }}
-              style={styles.webView}
+              onNavigationUrlChange={(url) => {
+                if (
+                  url.includes('transaction_status=settlement') ||
+                  url.includes('transaction_status=capture') ||
+                  url.includes('status_code=200')
+                ) {
+                  closeWebViewAndSync(currentOrderId);
+                }
+              }}
+              style={styles.flex1}
             />
           ) : null}
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  flex1: { flex: 1, minWidth: 0 },
-  safeArea: { flex: 1, backgroundColor: colors.bg },
+  centerWrap: { flex: 1, justifyContent: 'center' },
   content: {
-    alignSelf: 'center',
+    padding: 16,
+    paddingBottom: 36,
     gap: 14,
-    maxWidth: 720,
-    paddingBottom: 40,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    maxWidth: 740,
     width: '100%',
+    alignSelf: 'center',
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  statusBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  lateChip: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#9A3412',
-    backgroundColor: '#FFEDD5',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  sessionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-    lineHeight: 24,
-  },
-  labSubtitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 2,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    padding: 18,
     gap: 12,
   },
-  detailLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
   },
-  detailValue: {
+  badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  lateText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  sessionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 21 },
+  labSub: { fontFamily: FontFamilies.sansRegular, fontSize: 13 },
+  summaryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  flex1: { flex: 1 },
+  amountRight: { alignItems: 'flex-end' },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-    flexShrink: 1,
-    textAlign: 'right',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   amountLarge: {
+    fontFamily: FontFamilies.serifSemiBold,
     fontSize: 20,
-    fontWeight: '800',
-    color: colors.text,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  infoBanner: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 12,
-    padding: 12,
-  },
-  infoBannerText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E40AF',
-    lineHeight: 19,
-  },
-  paidCard: {
-    backgroundColor: '#ECFDF3',
-    borderWidth: 1,
-    borderColor: '#86EFAC',
-    borderRadius: 16,
-    padding: 16,
-    gap: 14,
-  },
-  paidHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  paidIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#15803D',
+  infoBanner: { borderRadius: 16, borderWidth: 1, padding: 13 },
+  infoBannerText: { fontFamily: FontFamilies.sansMedium, fontSize: 13, lineHeight: 19 },
+  paidHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  paidIconText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  paidTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#166534',
-  },
-  paidSubtitle: {
+  paidTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  paidSub: {
+    fontFamily: FontFamilies.sansRegular,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#166534',
     marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  paidMetaBox: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    padding: 12,
-    gap: 8,
-  },
-  paidMetaLabel: {
+  paidMeta: { borderRadius: 16, padding: 14, gap: 4 },
+  paidRule: {
+    fontFamily: FontFamilies.sansRegular,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  paidMetaValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  attendanceRuleNote: {
-    backgroundColor: '#DCFCE7',
-    borderRadius: 10,
-    padding: 12,
-  },
-  attendanceRuleText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#166534',
-    lineHeight: 19,
-  },
-  actionCard: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 12,
-  },
-  actionHint: {
-    fontSize: 13,
-    color: '#475569',
-    lineHeight: 19,
-  },
-  failedBanner: {
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
-    padding: 12,
-    gap: 4,
-  },
-  failedTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#991B1B',
-  },
-  failedText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#991B1B',
     lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
-  pendingBanner: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 12,
-    padding: 12,
-    gap: 4,
-  },
-  pendingTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#92400E',
-  },
-  pendingText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#92400E',
-    lineHeight: 18,
-  },
-  pendingOrder: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#92400E',
-    marginTop: 2,
-  },
-  buttonStack: {
-    gap: 10,
-  },
-  outlineButton: {
-    minHeight: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#2563EB',
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  outlineButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1E40AF',
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.label,
-  },
+  actionStack: { gap: 10 },
+  alertPanel: { borderRadius: 16, padding: 14, gap: 4 },
+  alertTitle: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  alertBody: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 18 },
+  hintBody: { fontFamily: FontFamilies.sansRegular, fontSize: 13, lineHeight: 20 },
+  sectionHeading: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
   txRow: {
+    borderRadius: 14,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
-  txOrderText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  txSubText: {
+  txOrder: {
+    fontFamily: FontFamilies.sansMedium,
     fontSize: 12,
-    color: '#475569',
-    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  txPill: {
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  txPillText: {
+  txSub: {
+    fontFamily: FontFamilies.sansRegular,
     fontSize: 11,
-    fontWeight: '800',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  webViewSafeArea: {
-    flex: 1,
-    backgroundColor: colors.card,
-  },
+  webViewSafe: { flex: 1 },
   webViewHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  webViewTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  webViewSubtitle: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  webViewCloseButton: {
-    minHeight: 44,
-    minWidth: 72,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
     paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
-  webViewCloseText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.text,
+  webViewTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  webViewSubtitle: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
-  webView: {
-    flex: 1,
-    backgroundColor: colors.bg,
-  },
-  webViewLoading: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  webViewErrorWrap: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  webViewActionBtn: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  webViewActionText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  webViewCloseBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
+  webViewCloseText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  webViewLoading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
 });

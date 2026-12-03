@@ -1,14 +1,14 @@
 import { Redirect, Stack, type Href } from 'expo-router';
 
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 
 /**
- * Guard role: seluruh route di bawah /praktikan (termasuk route izin yang ditambah kemudian)
- * hanya untuk role praktikan. Layout ini ditambahkan Programmer 1 semata untuk guard;
- * file route praktikan lainnya tetap milik Programmer 2.
+ * Guard role: seluruh route di bawah /praktikan hanya untuk role praktikan.
  */
 export default function PraktikanLayout() {
   const { role } = useAuth();
+  const { palette } = useThemeMode();
 
   if (role !== 'praktikan') {
     return <Redirect href={'/' as Href} />;
@@ -18,7 +18,7 @@ export default function PraktikanLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#F8FAFC' },
+        contentStyle: { backgroundColor: palette.canvas },
         animation: 'slide_from_right',
       }}
     />

@@ -1,6 +1,6 @@
 /**
- * Komponen kecil bersama untuk layar Sprint 2 (login, register, admin asisten, state kosong/error).
- * Token warna dan bentuk mengikuti UI Sprint 1: slate netral, biru = praktikan, ungu = asisten.
+ * Komponen bersama bergaya Quest Warm Academic Studio.
+ * Mempertahankan API komponen lama agar tetap kompatibel di seluruh layar.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -18,21 +18,27 @@ import {
   type TextInputProps,
 } from 'react-native';
 
+import { MonolineIcon, type MonolineIconName } from '@/components/ui/monoline-icons';
+import { WorkspaceSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies, QuestPalettes } from '@/constants/theme';
+import { useThemeMode } from '@/context/ThemeModeContext';
+
 export const colors = {
-  bg: '#F8FAFC',
-  card: '#FFFFFF',
-  border: '#E2E8F0',
-  inputBorder: '#CBD5E1',
-  text: '#0F172A',
-  textMuted: '#64748B',
-  label: '#334155',
-  praktikan: '#2563EB',
-  asisten: '#7C3AED',
+  bg: QuestPalettes.light.canvas,
+  card: QuestPalettes.light.surface,
+  border: QuestPalettes.light.border,
+  inputBorder: QuestPalettes.light.borderStrong,
+  text: QuestPalettes.light.ink,
+  textMuted: QuestPalettes.light.inkMuted,
+  label: QuestPalettes.light.inkSoft,
+  praktikan: QuestPalettes.light.primaryBg,
+  asisten: QuestPalettes.light.primaryBg,
+  accent: QuestPalettes.light.accentBg,
   danger: '#DC2626',
-  dangerBg: '#FEE2E2',
-  dangerBorder: '#FCA5A5',
-  dangerText: '#B91C1C',
-  success: '#16A34A',
+  dangerBg: QuestPalettes.light.dangerBg,
+  dangerBorder: QuestPalettes.light.dangerBorder,
+  dangerText: QuestPalettes.light.dangerInk,
+  success: '#15803D',
 } as const;
 
 export function ScreenHeader({
@@ -44,12 +50,26 @@ export function ScreenHeader({
   onBack: () => void;
   right?: ReactNode;
 }) {
+  const { palette } = useThemeMode();
   return (
-    <View style={styles.header}>
-      <Pressable accessibilityRole="button" onPress={onBack} style={styles.headerBack}>
-        <Text style={styles.headerBackText}>Kembali</Text>
+    <View
+      style={[
+        styles.header,
+        { backgroundColor: palette.surface, borderBottomColor: palette.border },
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        onPress={onBack}
+        style={[
+          styles.headerBack,
+          { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+        ]}
+      >
+        <MonolineIcon name="back" size={14} color={palette.ink} />
+        <Text style={[styles.headerBackText, { color: palette.ink }]}>Kembali</Text>
       </Pressable>
-      <Text style={styles.headerTitle} numberOfLines={1}>
+      <Text style={[styles.headerTitle, { color: palette.ink }]} numberOfLines={1}>
         {title}
       </Text>
       <View style={styles.headerRight}>{right}</View>
@@ -62,16 +82,27 @@ export function FormField({
   error,
   ...input
 }: TextInputProps & { label: string; error?: string }) {
+  const { palette } = useThemeMode();
   return (
     <View style={styles.fieldGroup}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text style={[styles.fieldLabel, { color: palette.inkSoft }]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor="#94A3B8"
+        placeholderTextColor={palette.inkMuted}
         {...input}
-        style={[styles.textInput, error ? styles.textInputError : null, input.style]}
+        style={[
+          styles.textInput,
+          {
+            backgroundColor: palette.surfaceSubtle,
+            borderColor: error ? palette.dangerBorder : palette.borderStrong,
+            color: palette.ink,
+          },
+          input.style,
+        ]}
       />
-      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+      {error ? (
+        <Text style={[styles.fieldError, { color: palette.dangerInk }]}>{error}</Text>
+      ) : null}
     </View>
   );
 }
@@ -87,9 +118,26 @@ export function PrimaryButton({
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  tone?: 'praktikan' | 'asisten' | 'danger' | 'neutral';
+  tone?: 'praktikan' | 'asisten' | 'accent' | 'danger' | 'neutral';
 }) {
-  const bg = tone === 'neutral' ? '#E2E8F0' : tone === 'danger' ? colors.danger : colors[tone];
+  const { palette } = useThemeMode();
+  const bg =
+    tone === 'neutral'
+      ? palette.surfaceMuted
+      : tone === 'danger'
+        ? '#DC2626'
+        : tone === 'accent'
+          ? palette.accentBg
+          : palette.primaryBg;
+  const textColor =
+    tone === 'neutral'
+      ? palette.ink
+      : tone === 'accent'
+        ? palette.accentInk
+        : tone === 'danger'
+          ? '#FFFFFF'
+          : palette.primaryInk;
+
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -100,38 +148,41 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: bg },
-        pressed && styles.buttonPressed,
+        pressed && !inactive && styles.buttonPressed,
         inactive && styles.buttonDisabled,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={tone === 'neutral' ? colors.text : '#FFFFFF'} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.buttonText, tone === 'neutral' && { color: colors.label }]}>{label}</Text>
+        <Text style={[styles.buttonText, { color: textColor }]}>{label}</Text>
       )}
     </Pressable>
   );
 }
 
 export function ErrorBanner({ message }: { message: string }) {
+  const { palette } = useThemeMode();
   return (
-    <View accessibilityRole="alert" style={styles.errorBox}>
-      <Text style={styles.errorText}>⚠️ {message}</Text>
+    <View
+      accessibilityRole="alert"
+      style={[
+        styles.errorBox,
+        { backgroundColor: palette.dangerBg, borderColor: palette.dangerBorder },
+      ]}
+    >
+      <MonolineIcon name="alert" size={16} color={palette.dangerInk} />
+      <Text style={[styles.errorText, { color: palette.dangerInk }]}>{message}</Text>
     </View>
   );
 }
 
 export function LoadingState({ label = 'Memuat data…' }: { label?: string }) {
-  return (
-    <View style={styles.center} accessibilityLiveRegion="polite">
-      <ActivityIndicator size="large" color={colors.praktikan} />
-      <Text style={styles.stateSubtitle}>{label}</Text>
-    </View>
-  );
+  return <WorkspaceSkeleton label={label} />;
 }
 
 export function EmptyState({
-  icon = '📭',
+  icon,
   title,
   subtitle,
   action,
@@ -141,28 +192,57 @@ export function EmptyState({
   subtitle?: string;
   action?: ReactNode;
 }) {
+  const { palette } = useThemeMode();
+  const resolvedName: MonolineIconName =
+    icon === '✓' || icon === 'check'
+      ? 'check'
+      : icon === '?' || icon === 'alert'
+        ? 'alert'
+        : 'inbox';
   return (
-    <View style={styles.center}>
-      <Text style={styles.stateIcon}>{icon}</Text>
-      <Text style={styles.stateTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.stateSubtitle}>{subtitle}</Text> : null}
-      {action}
+    <View
+      style={[
+        styles.centerCard,
+        { backgroundColor: palette.surface, borderColor: palette.border },
+      ]}
+    >
+      <View
+        style={[styles.stateIconWrap, { backgroundColor: palette.surfaceSubtle }]}
+      >
+        <MonolineIcon name={resolvedName} size={26} color={palette.ink} />
+      </View>
+      <Text style={[styles.stateTitle, { color: palette.ink }]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[styles.stateSubtitle, { color: palette.inkMuted }]}>{subtitle}</Text>
+      ) : null}
+      {action ? <View style={styles.stateActionWrap}>{action}</View> : null}
     </View>
   );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { palette } = useThemeMode();
   return (
-    <View style={styles.center}>
-      <Text style={styles.stateIcon}>⚠️</Text>
-      <Text style={styles.stateTitle}>Data tidak dapat dimuat</Text>
-      <Text style={styles.stateSubtitle}>{message}</Text>
-      {onRetry ? <PrimaryButton label="Coba lagi" onPress={onRetry} tone="neutral" /> : null}
+    <View
+      style={[
+        styles.centerCard,
+        { backgroundColor: palette.surface, borderColor: palette.dangerBorder },
+      ]}
+    >
+      <View style={[styles.stateIconWrap, { backgroundColor: palette.dangerBg }]}>
+        <MonolineIcon name="alert" size={26} color={palette.dangerInk} />
+      </View>
+      <Text style={[styles.stateTitle, { color: palette.ink }]}>Data tidak dapat dimuat</Text>
+      <Text style={[styles.stateSubtitle, { color: palette.inkMuted }]}>{message}</Text>
+      {onRetry ? (
+        <View style={styles.stateActionWrap}>
+          <PrimaryButton label="Coba lagi" onPress={onRetry} tone="neutral" />
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/** Bottom sheet konfirmasi (gaya modal Sprint 1) untuk tindakan destruktif/penting. */
 export function ConfirmSheet({
   visible,
   title,
@@ -177,19 +257,41 @@ export function ConfirmSheet({
   title: string;
   message: string;
   confirmLabel: string;
-  tone?: 'danger' | 'asisten' | 'praktikan';
+  tone?: 'danger' | 'asisten' | 'praktikan' | 'accent';
   loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { palette } = useThemeMode();
+  const { width } = useWindowDimensions();
+  const isDialog = width >= 640;
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.overlay}>
-        <Pressable accessibilityLabel="Tutup dialog" style={styles.backdrop} onPress={onCancel} />
-        <View style={styles.sheet}>
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{title}</Text>
-          <Text style={styles.sheetMessage}>{message}</Text>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View
+        style={[
+          styles.overlay,
+          isDialog && styles.overlayDialog,
+          { backgroundColor: palette.overlay },
+        ]}
+      >
+        <Pressable
+          accessibilityLabel="Tutup dialog"
+          style={styles.backdropFill}
+          onPress={onCancel}
+        />
+        <View
+          style={[
+            styles.sheet,
+            isDialog && styles.dialogCard,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          {!isDialog ? (
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderStrong }]} />
+          ) : null}
+          <Text style={[styles.sheetTitle, { color: palette.ink }]}>{title}</Text>
+          <Text style={[styles.sheetMessage, { color: palette.inkMuted }]}>{message}</Text>
           <View style={styles.sheetActions}>
             <View style={styles.flex1}>
               <PrimaryButton label="Batal" tone="neutral" onPress={onCancel} disabled={loading} />
@@ -204,7 +306,7 @@ export function ConfirmSheet({
   );
 }
 
-/** Sheet berisi form (tambah/ubah) dengan judul yang menyesuaikan tinggi keyboard Android. */
+/** Sheet berisi form: menjadi modal tengah di tablet/desktop dan bottom sheet adaptif keyboard di HP. */
 export function FormSheet({
   visible,
   title,
@@ -216,8 +318,10 @@ export function FormSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const { height: windowHeight } = useWindowDimensions();
+  const { palette } = useThemeMode();
+  const { height: windowHeight, width } = useWindowDimensions();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const isDialog = width >= 640;
 
   useEffect(() => {
     if (!visible) return;
@@ -240,28 +344,49 @@ export function FormSheet({
   const isAndroidKeyboardOpen = Platform.OS === 'android' && effectiveKeyboardHeight > 0;
   const sheetMaxHeight = isAndroidKeyboardOpen
     ? Math.max(240, windowHeight - effectiveKeyboardHeight - 48)
-    : '90%';
+    : isDialog
+      ? '88%'
+      : '90%';
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={isDialog ? 'fade' : 'slide'} onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[
           styles.overlay,
+          isDialog && styles.overlayDialog,
           isAndroidKeyboardOpen && { paddingBottom: effectiveKeyboardHeight },
+          { backgroundColor: palette.overlay },
         ]}
       >
-        <Pressable accessibilityLabel="Tutup form" style={styles.backdrop} onPress={onClose} />
+        <Pressable accessibilityLabel="Tutup form" style={styles.backdropFill} onPress={onClose} />
         <View
           style={[
             styles.sheet,
             styles.formSheet,
-            { maxHeight: sheetMaxHeight },
+            isDialog && styles.formDialogCard,
+            {
+              maxHeight: sheetMaxHeight,
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+            },
             isAndroidKeyboardOpen && styles.formSheetKeyboardOpen,
           ]}
         >
-          <View style={styles.sheetHandle} />
-          <Text style={styles.sheetTitle}>{title}</Text>
+          {!isDialog ? (
+            <View style={[styles.sheetHandle, { backgroundColor: palette.borderStrong }]} />
+          ) : null}
+          <View style={styles.sheetHeaderRow}>
+            <Text style={[styles.sheetTitle, { color: palette.ink }]}>{title}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tutup"
+              onPress={onClose}
+              style={[styles.closePill, { backgroundColor: palette.surfaceSubtle }]}
+            >
+              <Text style={[styles.closePillText, { color: palette.inkMuted }]}>Tutup</Text>
+            </Pressable>
+          </View>
           <View style={styles.formBody}>{children}</View>
         </View>
       </KeyboardAvoidingView>
@@ -276,63 +401,99 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: colors.card,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     gap: 8,
   },
-  headerBack: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#F1F5F9' },
-  headerBackText: { fontSize: 12, fontWeight: '700', color: colors.label },
-  headerTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  headerBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  headerBackText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  headerTitle: { flex: 1, fontFamily: FontFamilies.serifSemiBold, fontSize: 17, textAlign: 'center' },
   headerRight: { minWidth: 64, alignItems: 'flex-end' },
   fieldGroup: { gap: 6 },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.label },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
   textInput: {
-    backgroundColor: colors.bg,
+    fontFamily: FontFamilies.sansRegular,
     borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     fontSize: 14,
-    color: colors.text,
   },
-  textInputError: { borderColor: colors.danger },
-  fieldError: { fontSize: 12, color: colors.dangerText, fontWeight: '600' },
+  fieldError: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   button: {
     minHeight: 48,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    borderRadius: 999,
+    paddingVertical: 13,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  buttonPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+  buttonDisabled: { opacity: 0.55 },
+  buttonText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
   errorBox: {
-    backgroundColor: colors.dangerBg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
-  errorText: { color: colors.dangerText, fontSize: 12, fontWeight: '600' },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 32, gap: 10 },
-  stateIcon: { fontSize: 40 },
-  stateTitle: { fontSize: 16, fontWeight: '700', color: colors.label, textAlign: 'center' },
-  stateSubtitle: { fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  backdrop: { flex: 1 },
+  errorText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 12, lineHeight: 18 },
+  centerCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 28,
+    margin: 16,
+    borderRadius: 24,
+    borderWidth: 1,
+    gap: 10,
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  stateIconWrap: {
+    width: 54,
+    height: 54,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stateTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18, textAlign: 'center' },
+  stateSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  stateActionWrap: { marginTop: 6, width: '100%', maxWidth: 260 },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  overlayDialog: { justifyContent: 'center', alignItems: 'center', padding: 20 },
+  backdropFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   sheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 32,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    padding: 22,
+    paddingBottom: 30,
     gap: 14,
   },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: 26,
+    paddingBottom: 22,
+  },
   formSheet: { maxHeight: '90%', flexShrink: 1 },
+  formDialogCard: {
+    width: '100%',
+    maxWidth: 540,
+    borderRadius: 26,
+    paddingBottom: 22,
+  },
   formSheetKeyboardOpen: { paddingBottom: 16 },
   formBody: { flexShrink: 1 },
   sheetHandle: {
@@ -340,10 +501,21 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.inputBorder,
   },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  sheetMessage: { fontSize: 14, color: colors.label, lineHeight: 21 },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  sheetTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 19, flex: 1 },
+  sheetMessage: { fontFamily: FontFamilies.sansRegular, fontSize: 14, lineHeight: 21 },
+  closePill: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  closePillText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
   sheetActions: { flexDirection: 'row', gap: 12 },
   flex1: { flex: 1 },
 });

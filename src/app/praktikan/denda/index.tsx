@@ -1,17 +1,13 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  colors,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  PrimaryButton,
-  ScreenHeader,
-} from '@/components/screen-kit';
+import { EmptyState, ErrorState, PrimaryButton } from '@/components/screen-kit';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { ListSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import { useMyFines, useMyPaymentTransactions } from '@/hooks/use-payments';
 import { getErrorMessage } from '@/services/authService';
 import {
@@ -22,76 +18,6 @@ import {
 import type { FineDoc, PaymentStatus, PaymentTransactionDoc } from '@/types/firebase';
 
 type ActiveTab = 'tagihan' | 'riwayat';
-
-function getFineBadgeMeta(fine: FineDoc): {
-  label: string;
-  bg: string;
-  border: string;
-  text: string;
-} {
-  if (fine.status === 'PAID' || fine.latestPaymentStatus === 'success') {
-    return {
-      label: 'Lunas (success)',
-      bg: '#DCFCE7',
-      border: '#86EFAC',
-      text: '#166534',
-    };
-  }
-  if (fine.latestPaymentStatus === 'pending') {
-    return {
-      label: 'Menunggu Pembayaran (pending)',
-      bg: '#FEF3C7',
-      border: '#FDE68A',
-      text: '#92400E',
-    };
-  }
-  if (fine.latestPaymentStatus === 'failed') {
-    return {
-      label: 'Gagal (failed)',
-      bg: '#FEE2E2',
-      border: '#FCA5A5',
-      text: '#991B1B',
-    };
-  }
-  return {
-    label: 'Belum Dibayar',
-    bg: '#FEE2E2',
-    border: '#FCA5A5',
-    text: '#991B1B',
-  };
-}
-
-function getTxBadgeMeta(status: PaymentStatus): {
-  label: string;
-  bg: string;
-  border: string;
-  text: string;
-} {
-  switch (status) {
-    case 'success':
-      return {
-        label: 'Berhasil (success)',
-        bg: '#DCFCE7',
-        border: '#86EFAC',
-        text: '#166534',
-      };
-    case 'failed':
-      return {
-        label: 'Gagal (failed)',
-        bg: '#FEE2E2',
-        border: '#FCA5A5',
-        text: '#991B1B',
-      };
-    case 'pending':
-    default:
-      return {
-        label: 'Menunggu (pending)',
-        bg: '#FEF3C7',
-        border: '#FDE68A',
-        text: '#92400E',
-      };
-  }
-}
 
 export default function PraktikanFinesScreen() {
   const params = useLocalSearchParams<{ tab?: string | string[] }>();
@@ -108,6 +34,7 @@ export default function PraktikanFinesScreen() {
         : 'tagihan';
 
   const { uid } = useAuth();
+  const { palette } = useThemeMode();
   const {
     data: finesData,
     loading: finesLoading,
@@ -121,8 +48,31 @@ export default function PraktikanFinesScreen() {
     retry: retryTx,
   } = useMyPaymentTransactions(uid);
 
+  const [searchQuery, setSearchQuery] = useState('');
+
   const fines = useMemo(() => finesData ?? [], [finesData]);
   const transactions = useMemo(() => transactionsData ?? [], [transactionsData]);
+
+  const filteredFines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return fines;
+    return fines.filter(
+      (f) =>
+        f.sessionTitle.toLowerCase().includes(q) ||
+        (f.labName ?? '').toLowerCase().includes(q),
+    );
+  }, [fines, searchQuery]);
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return transactions;
+    return transactions.filter(
+      (t) =>
+        t.sessionTitle.toLowerCase().includes(q) ||
+        t.orderId.toLowerCase().includes(q) ||
+        (t.labName ?? '').toLowerCase().includes(q),
+    );
+  }, [searchQuery, transactions]);
 
   const summary = useMemo(() => {
     let unpaidTotal = 0;
@@ -143,433 +93,376 @@ export default function PraktikanFinesScreen() {
     return { unpaidTotal, unpaidCount, paidTotal, paidCount };
   }, [fines]);
 
-  const goBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/jadwal' as Href);
+  const getFineBadge = (fine: FineDoc) => {
+    if (fine.status === 'PAID' || fine.latestPaymentStatus === 'success') {
+      return { label: 'Lunas (success)', bg: palette.successBg, text: palette.successInk };
     }
+    if (fine.latestPaymentStatus === 'pending') {
+      return {
+        label: 'Menunggu Pembayaran (pending)',
+        bg: palette.warningBg,
+        text: palette.warningInk,
+      };
+    }
+    if (fine.latestPaymentStatus === 'failed') {
+      return { label: 'Gagal (failed)', bg: palette.dangerBg, text: palette.dangerInk };
+    }
+    return { label: 'Belum Dibayar', bg: palette.dangerBg, text: palette.dangerInk };
   };
 
-  const renderFinesTab = () => {
-    if (finesLoading) {
-      return <LoadingState label="Memuat daftar tagihan denda..." />;
+  const getTxBadge = (status: PaymentStatus) => {
+    if (status === 'success') {
+      return { label: 'Berhasil (success)', bg: palette.successBg, text: palette.successInk };
     }
-    if (finesError) {
-      return <ErrorState message={getErrorMessage(finesError)} onRetry={retryFines} />;
+    if (status === 'failed') {
+      return { label: 'Gagal (failed)', bg: palette.dangerBg, text: palette.dangerInk };
     }
-    if (fines.length === 0) {
-      return (
-        <EmptyState
-          icon="✓"
-          title="Tidak ada tagihan denda"
-          subtitle="Anda belum memiliki tagihan keterlambatan. Hadir sebelum batas toleransi tiap sesi agar bebas denda."
-          action={
-            <PrimaryButton
-              label="Kembali ke Jadwal"
-              tone="praktikan"
-              onPress={() => router.replace('/jadwal' as Href)}
-            />
-          }
-        />
-      );
-    }
-
-    return (
-      <View style={styles.listStack}>
-        {fines.map((fine) => {
-          const badge = getFineBadgeMeta(fine);
-          const isUnpaid = fine.status === 'UNPAID';
-
-          return (
-            <View key={fine.id} style={styles.card}>
-              <View style={styles.cardTopRow}>
-                <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-                  <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
-                </View>
-                <Text style={styles.lateChip}>Terlambat {fine.lateMinutes} menit</Text>
-              </View>
-
-              <View style={styles.titleBlock}>
-                <Text style={styles.cardTitle}>{fine.sessionTitle}</Text>
-                <Text style={styles.cardSubtitle}>{fine.labName || 'Laboratorium Praktikum'}</Text>
-              </View>
-
-              <View style={styles.metaBox}>
-                <View style={styles.metaCol}>
-                  <Text style={styles.metaLabel}>Tanggal tagihan</Text>
-                  <Text style={styles.metaValue}>{formatDateTimeWib(fine.issuedAt)}</Text>
-                </View>
-                <View style={styles.amountCol}>
-                  <Text style={styles.metaLabel}>Nominal denda</Text>
-                  <Text style={styles.amountValue}>{formatRupiah(fine.amount)}</Text>
-                </View>
-              </View>
-
-              {isUnpaid ? (
-                <PrimaryButton
-                  label="Bayar Sekarang"
-                  tone="praktikan"
-                  onPress={() => router.push(`/praktikan/denda/bayar/${fine.id}` as Href)}
-                />
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push(`/praktikan/denda/bayar/${fine.id}` as Href)}
-                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.secondaryButtonText}>Lihat Rincian Pembayaran</Text>
-                </Pressable>
-              )}
-            </View>
-          );
-        })}
-      </View>
-    );
+    return { label: 'Menunggu (pending)', bg: palette.warningBg, text: palette.warningInk };
   };
 
-  const renderTransactionsTab = () => {
-    if (txLoading) {
-      return <LoadingState label="Memuat riwayat pembayaran..." />;
-    }
-    if (txError) {
-      return <ErrorState message={getErrorMessage(txError)} onRetry={retryTx} />;
-    }
-    if (transactions.length === 0) {
-      return (
-        <EmptyState
-          icon="Rp"
-          title="Belum ada riwayat pembayaran"
-          subtitle="Transaksi pembayaran Midtrans Anda akan tersimpan permanen di sini dan tetap tersedia saat aplikasi dibuka kembali."
-        />
-      );
-    }
+  const tabControl = (
+    <View style={styles.tabPillsRow} accessibilityRole="tablist">
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activeTab === 'tagihan' }}
+        onPress={() => setTabOverride({ param: rawTab, tab: 'tagihan' })}
+        style={[
+          styles.tabPill,
+          {
+            backgroundColor: activeTab === 'tagihan' ? palette.primaryBg : palette.surface,
+            borderColor: activeTab === 'tagihan' ? palette.primaryBg : palette.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.tabPillText,
+            { color: activeTab === 'tagihan' ? palette.primaryInk : palette.inkMuted },
+          ]}
+        >
+          Tagihan ({fines.length})
+        </Text>
+      </Pressable>
 
-    return (
-      <View style={styles.listStack}>
-        {transactions.map((tx: PaymentTransactionDoc) => {
-          const badge = getTxBadgeMeta(tx.status);
-          const timeLabel = tx.settledAt ? 'Waktu selesai' : 'Waktu transaksi';
-          const txTime = formatDateTimeWib(tx.settledAt ?? tx.createdAt);
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityState={{ selected: activeTab === 'riwayat' }}
+        onPress={() => setTabOverride({ param: rawTab, tab: 'riwayat' })}
+        style={[
+          styles.tabPill,
+          {
+            backgroundColor: activeTab === 'riwayat' ? palette.primaryBg : palette.surface,
+            borderColor: activeTab === 'riwayat' ? palette.primaryBg : palette.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.tabPillText,
+            { color: activeTab === 'riwayat' ? palette.primaryInk : palette.inkMuted },
+          ]}
+        >
+          Riwayat Bayar ({transactions.length})
+        </Text>
+      </Pressable>
+    </View>
+  );
 
-          return (
-            <Pressable
-              key={tx.id}
-              accessibilityRole="button"
-              onPress={() => router.push(`/praktikan/denda/bayar/${tx.fineId}` as Href)}
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-            >
-              <View style={styles.cardTopRow}>
-                <View style={[styles.statusBadge, { backgroundColor: badge.bg, borderColor: badge.border }]}>
-                  <Text style={[styles.statusBadgeText, { color: badge.text }]}>{badge.label}</Text>
-                </View>
-                <Text style={styles.amountValue}>{formatRupiah(tx.amount)}</Text>
-              </View>
-
-              <View style={styles.titleBlock}>
-                <Text style={styles.cardTitle}>{tx.sessionTitle}</Text>
-                <Text style={styles.cardSubtitle}>{tx.labName || 'Laboratorium Praktikum'}</Text>
-              </View>
-
-              <View style={styles.txDetailsGrid}>
-                <View style={styles.txDetailRow}>
-                  <Text style={styles.txDetailLabel}>Tanggal tagihan</Text>
-                  <Text style={styles.txDetailValue}>
-                    {formatDateTimeWib(tx.fineIssuedAt, 'Tercatat di sistem')}
-                  </Text>
-                </View>
-                <View style={styles.txDetailRow}>
-                  <Text style={styles.txDetailLabel}>{timeLabel}</Text>
-                  <Text style={styles.txDetailValue}>{txTime}</Text>
-                </View>
-                {tx.paymentType ? (
-                  <View style={styles.txDetailRow}>
-                    <Text style={styles.txDetailLabel}>Metode bayar</Text>
-                    <Text style={styles.txDetailValue}>{formatPaymentMethod(tx.paymentType)}</Text>
-                  </View>
-                ) : null}
-                <View style={styles.txDetailRow}>
-                  <Text style={styles.txDetailLabel}>ID Order</Text>
-                  <Text style={styles.txDetailMono} numberOfLines={1}>
-                    {tx.orderId}
-                  </Text>
-                </View>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    );
-  };
+  const isLoadingTab = activeTab === 'tagihan' ? finesLoading : txLoading;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScreenHeader title="Tagihan & Pembayaran Denda" onBack={goBack} />
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.heroCard}>
-          <Text style={styles.heroEyebrow}>RINGKASAN DENDA PRAKTIKUM</Text>
+    <QuestShell
+      activeNav="denda"
+      title="Denda & Pembayaran"
+      subtitle="Tagihan keterlambatan dan riwayat transaksi Midtrans"
+      searchValue={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder="Cari sesi, lab, atau ID order..."
+      topControls={tabControl}
+      roleOverride="praktikan"
+    >
+      {isLoadingTab ? (
+        <ListSkeleton label="Memuat data denda dan transaksi..." />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.summaryRow}>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>Total Tunggakan</Text>
-              <Text style={styles.summaryAmount}>{formatRupiah(summary.unpaidTotal)}</Text>
-              <Text style={styles.summaryMeta}>{summary.unpaidCount} tagihan belum dibayar</Text>
+            <View
+              style={[
+                styles.summaryCard,
+                {
+                  backgroundColor:
+                    summary.unpaidCount > 0 ? palette.warningBg : palette.surface,
+                  borderColor:
+                    summary.unpaidCount > 0 ? palette.warningBorder : palette.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.summaryLabel,
+                  {
+                    color:
+                      summary.unpaidCount > 0 ? palette.warningInk : palette.inkMuted,
+                  },
+                ]}
+              >
+                Total Tunggakan ({summary.unpaidCount})
+              </Text>
+              <Text
+                style={[
+                  styles.summaryAmount,
+                  {
+                    color: summary.unpaidCount > 0 ? palette.warningInk : palette.ink,
+                  },
+                ]}
+              >
+                {formatRupiah(summary.unpaidTotal)}
+              </Text>
             </View>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>Sudah Dibayar</Text>
-              <Text style={styles.summaryAmount}>{formatRupiah(summary.paidTotal)}</Text>
-              <Text style={styles.summaryMeta}>{summary.paidCount} tagihan lunas</Text>
+
+            <View
+              style={[
+                styles.summaryCard,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.summaryLabel, { color: palette.inkMuted }]}>
+                Sudah Dibayar ({summary.paidCount})
+              </Text>
+              <Text style={[styles.summaryAmount, { color: palette.successInk }]}>
+                {formatRupiah(summary.paidTotal)}
+              </Text>
             </View>
           </View>
-        </View>
 
-        <View style={styles.tabBar} accessibilityRole="tablist">
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'tagihan' }}
-            onPress={() => setTabOverride({ param: rawTab, tab: 'tagihan' })}
-            style={[styles.tabButton, activeTab === 'tagihan' && styles.tabButtonActive]}
-          >
-            <Text style={[styles.tabText, activeTab === 'tagihan' && styles.tabTextActive]}>
-              Tagihan Denda ({fines.length})
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === 'riwayat' }}
-            onPress={() => setTabOverride({ param: rawTab, tab: 'riwayat' })}
-            style={[styles.tabButton, activeTab === 'riwayat' && styles.tabButtonActive]}
-          >
-            <Text style={[styles.tabText, activeTab === 'riwayat' && styles.tabTextActive]}>
-              Riwayat Pembayaran ({transactions.length})
-            </Text>
-          </Pressable>
-        </View>
+          {activeTab === 'tagihan' ? (
+            finesError ? (
+              <ErrorState message={getErrorMessage(finesError)} onRetry={retryFines} />
+            ) : filteredFines.length === 0 ? (
+              <EmptyState
+                icon="✓"
+                title={
+                  fines.length === 0
+                    ? 'Tidak ada tagihan denda'
+                    : 'Tagihan tidak ditemukan'
+                }
+                subtitle={
+                  fines.length === 0
+                    ? 'Hadir sebelum batas toleransi keterlambatan agar tetap bebas denda.'
+                    : 'Ubah kata kunci pencarian.'
+                }
+                action={
+                  fines.length === 0 ? (
+                    <PrimaryButton
+                      label="Kembali ke Jadwal"
+                      onPress={() => router.replace('/jadwal' as Href)}
+                    />
+                  ) : undefined
+                }
+              />
+            ) : (
+              <View style={styles.listStack}>
+                {filteredFines.map((fine) => {
+                  const badge = getFineBadge(fine);
+                  const isUnpaid = fine.status === 'UNPAID';
+                  return (
+                    <View
+                      key={fine.id}
+                      style={[
+                        styles.card,
+                        { backgroundColor: palette.surface, borderColor: palette.border },
+                      ]}
+                    >
+                      <View style={styles.cardTopRow}>
+                        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                          <Text style={[styles.badgeText, { color: badge.text }]}>
+                            {badge.label}
+                          </Text>
+                        </View>
+                        <Text style={[styles.lateText, { color: palette.inkMuted }]}>
+                          Terlambat {fine.lateMinutes} menit
+                        </Text>
+                      </View>
 
-        {activeTab === 'tagihan' ? renderFinesTab() : renderTransactionsTab()}
-      </ScrollView>
-    </SafeAreaView>
+                      <View>
+                        <Text style={[styles.cardTitle, { color: palette.ink }]}>
+                          {fine.sessionTitle}
+                        </Text>
+                        <Text style={[styles.cardSubtitle, { color: palette.inkMuted }]}>
+                          {fine.labName || 'Laboratorium Praktikum'}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[styles.metaBox, { backgroundColor: palette.surfaceSubtle }]}
+                      >
+                        <View style={styles.flex1}>
+                          <Text style={[styles.metaLabel, { color: palette.inkMuted }]}>
+                            Tanggal tagihan
+                          </Text>
+                          <Text style={[styles.metaValue, { color: palette.ink }]}>
+                            {formatDateTimeWib(fine.issuedAt)}
+                          </Text>
+                        </View>
+                        <View style={styles.amountRight}>
+                          <Text style={[styles.metaLabel, { color: palette.inkMuted }]}>
+                            Nominal
+                          </Text>
+                          <Text style={[styles.amountValue, { color: palette.ink }]}>
+                            {formatRupiah(fine.amount)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <PrimaryButton
+                        label={isUnpaid ? 'Bayar Sekarang' : 'Lihat Rincian Pembayaran'}
+                        tone={isUnpaid ? 'accent' : 'neutral'}
+                        onPress={() => router.push(`/praktikan/denda/bayar/${fine.id}` as Href)}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            )
+          ) : txError ? (
+            <ErrorState message={getErrorMessage(txError)} onRetry={retryTx} />
+          ) : filteredTransactions.length === 0 ? (
+            <EmptyState
+              icon="inbox"
+              title="Belum ada riwayat pembayaran"
+              subtitle="Transaksi pembayaran Midtrans Anda tersimpan permanen di sini."
+            />
+          ) : (
+            <View style={styles.listStack}>
+              {filteredTransactions.map((tx: PaymentTransactionDoc) => {
+                const badge = getTxBadge(tx.status);
+                const txTime = formatDateTimeWib(tx.settledAt ?? tx.createdAt);
+                return (
+                  <Pressable
+                    key={tx.id}
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/praktikan/denda/bayar/${tx.fineId}` as Href)}
+                    style={({ pressed }) => [
+                      styles.card,
+                      { backgroundColor: palette.surface, borderColor: palette.border },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.badgeText, { color: badge.text }]}>{badge.label}</Text>
+                      </View>
+                      <Text style={[styles.amountValue, { color: palette.ink }]}>
+                        {formatRupiah(tx.amount)}
+                      </Text>
+                    </View>
+
+                    <Text style={[styles.cardTitle, { color: palette.ink }]}>{tx.sessionTitle}</Text>
+                    <View style={[styles.txBox, { backgroundColor: palette.surfaceSubtle }]}>
+                      <Text style={[styles.txLine, { color: palette.inkSoft }]}>
+                        Waktu: {txTime}
+                      </Text>
+                      {tx.paymentType ? (
+                        <Text style={[styles.txLine, { color: palette.inkSoft }]}>
+                          Metode: {formatPaymentMethod(tx.paymentType)}
+                        </Text>
+                      ) : null}
+                      <Text style={[styles.txMono, { color: palette.inkMuted }]} numberOfLines={1}>
+                        Order: {tx.orderId}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+      )}
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: {
-    alignSelf: 'center',
-    gap: 16,
-    maxWidth: 720,
-    paddingBottom: 40,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    width: '100%',
-  },
-  heroCard: {
-    backgroundColor: '#172E73',
-    borderRadius: 20,
-    padding: 18,
-    gap: 12,
-  },
-  heroEyebrow: {
-    color: '#DBEAFE',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  summaryBox: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+  tabPillsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  tabPill: {
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 14,
-    padding: 12,
-    gap: 4,
-  },
-  summaryLabel: {
-    color: '#DBEAFE',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  summaryAmount: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  summaryMeta: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
-    borderRadius: 14,
-    padding: 4,
-    gap: 6,
-  },
-  tabButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  tabButtonActive: {
-    backgroundColor: colors.card,
-  },
-  tabText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-    textAlign: 'center',
-  },
-  tabTextActive: {
-    color: '#1D4ED8',
-    fontWeight: '800',
-  },
-  listStack: {
-    gap: 12,
-  },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+  tabPillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  content: { padding: 14, paddingBottom: 32, gap: 14 },
+  summaryRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  summaryCard: {
+    flex: 1,
+    minWidth: 160,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 12,
+    padding: 18,
+    gap: 4,
   },
-  cardPressed: {
-    opacity: 0.92,
+  summaryLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
+  summaryAmount: {
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 23,
+    fontVariant: ['tabular-nums'],
+  },
+  listStack: { gap: 12 },
+  card: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
   },
   cardTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: 8,
+    flexWrap: 'wrap',
   },
-  statusBadge: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  lateChip: {
+  badge: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  badgeText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 11 },
+  lateText: {
+    fontFamily: FontFamilies.sansMedium,
     fontSize: 12,
-    fontWeight: '700',
-    color: '#9A3412',
-    backgroundColor: '#FFEDD5',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    fontVariant: ['tabular-nums'],
   },
-  titleBlock: {
-    gap: 3,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
-    lineHeight: 22,
-  },
-  cardSubtitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-  },
+  cardTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 17 },
+  cardSubtitle: { fontFamily: FontFamilies.sansRegular, fontSize: 12, marginTop: 2 },
   metaBox: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderRadius: 16,
+    padding: 12,
+    gap: 10,
   },
-  metaCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  amountCol: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  metaLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
+  flex1: { flex: 1 },
+  amountRight: { alignItems: 'flex-end' },
+  metaLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
   metaValue: {
+    fontFamily: FontFamilies.sansSemiBold,
     fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   amountValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
+    fontFamily: FontFamilies.serifSemiBold,
+    fontSize: 17,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
-  secondaryButton: {
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  secondaryButtonText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1E40AF',
-  },
-  txDetailsGrid: {
-    gap: 6,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  txDetailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-  },
-  txDetailLabel: {
+  txBox: { borderRadius: 14, padding: 12, gap: 4 },
+  txLine: {
+    fontFamily: FontFamilies.sansMedium,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
+    fontVariant: ['tabular-nums'],
   },
-  txDetailValue: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  txDetailMono: {
+  txMono: {
+    fontFamily: FontFamilies.sansMedium,
     fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-    flexShrink: 1,
-    textAlign: 'right',
+    fontVariant: ['tabular-nums'],
   },
-  pressed: {
-    opacity: 0.8,
-  },
+  pressed: { opacity: 0.85 },
 });

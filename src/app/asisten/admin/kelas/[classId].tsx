@@ -1,21 +1,24 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RescheduleIzinSheet } from '@/components/asisten/reschedule-izin-sheet';
 import {
-  colors,
   ConfirmSheet,
   EmptyState,
   ErrorBanner,
   ErrorState,
   FormField,
   FormSheet,
-  LoadingState,
   PrimaryButton,
-  ScreenHeader,
 } from '@/components/screen-kit';
+import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { QuestShell } from '@/components/ui/quest-shell';
+import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
+import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
+import { useThemeMode } from '@/context/ThemeModeContext';
 import {
   useClassMembers,
   useLabs,
@@ -43,15 +46,21 @@ const EMPTY_SESSION_FORM = {
   catatan: '',
 };
 
-/** Detail kelas untuk Asprak: peserta bersifat baca-saja, pengelolaan fokus pada sesi praktikum. */
+/** Detail kelas untuk Asprak: peserta baca-saja, fokus pada pengelolaan sesi dan izin jadwal. */
 export default function AdminClassDetailScreen() {
   const { uid } = useAuth();
   const params = useLocalSearchParams<{ classId: string }>();
   const classId = Array.isArray(params.classId) ? params.classId[0] : params.classId;
+  const { palette } = useThemeMode();
 
   const { data: classes, loading, error, retry } = useVisibleClasses('asisten');
   const { data: members, error: membersError } = useClassMembers(classId);
-  const { data: allSessions, loading: sessionsLoading, error: sessionsError, retry: retrySessions } = useSessions();
+  const {
+    data: allSessions,
+    loading: sessionsLoading,
+    error: sessionsError,
+    retry: retrySessions,
+  } = useSessions();
   const { data: labs, loading: labsLoading, error: labsError, retry: retryLabs } = useLabs();
   const profiles = useUserProfiles((members ?? []).map((m) => m.uid));
 
@@ -72,11 +81,14 @@ export default function AdminClassDetailScreen() {
   const classLab = classLabs[0] ?? allowedLabs[0] ?? null;
 
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<SessionDoc | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState('');
+  const [noticeMessage, setNoticeMessage] = useState('');
   const [sessionForm, setSessionForm] = useState(EMPTY_SESSION_FORM);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/asisten/admin' as Href));
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace('/asisten/admin' as Href);
 
   const openDialog = (next: Dialog) => {
     setDialogError('');
@@ -99,26 +111,31 @@ export default function AdminClassDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title="Detail Kelas" onBack={goBack} />
-        <LoadingState label="Memuat kelas..." />
-      </SafeAreaView>
+      <QuestShell activeNav="kelas" title="Detail Kelas" onBack={goBack} roleOverride="asisten">
+        <DetailSkeleton label="Memuat detail kelas..." />
+      </QuestShell>
     );
   }
   if (error) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title="Detail Kelas" onBack={goBack} />
-        <ErrorState message={getErrorMessage(error)} onRetry={retry} />
-      </SafeAreaView>
+      <QuestShell activeNav="kelas" title="Detail Kelas" onBack={goBack} roleOverride="asisten">
+        <View style={styles.centerWrap}>
+          <ErrorState message={getErrorMessage(error)} onRetry={retry} />
+        </View>
+      </QuestShell>
     );
   }
   if (!cls) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title="Detail Kelas" onBack={goBack} />
-        <EmptyState icon="?" title="Kelas tidak ditemukan" subtitle="Kelas mungkin sudah dihapus." />
-      </SafeAreaView>
+      <QuestShell activeNav="kelas" title="Detail Kelas" onBack={goBack} roleOverride="asisten">
+        <View style={styles.centerWrap}>
+          <EmptyState
+            icon="?"
+            title="Kelas tidak ditemukan"
+            subtitle="Kelas mungkin sudah dihapus."
+          />
+        </View>
+      </QuestShell>
     );
   }
 
@@ -126,20 +143,20 @@ export default function AdminClassDetailScreen() {
     setSessionForm(
       session
         ? {
-            judul: session.judul,
-            ruangan: session.ruangan,
-            labId: session.labId ?? null,
-            tanggal: toDateInput(session.startsAt),
-            mulai: toTimeInput(session.startsAt),
-            selesai: toTimeInput(session.endsAt, '10:00'),
-            catatan: session.catatan,
-          }
+          judul: session.judul,
+          ruangan: session.ruangan,
+          labId: session.labId ?? null,
+          tanggal: toDateInput(session.startsAt),
+          mulai: toTimeInput(session.startsAt),
+          selesai: toTimeInput(session.endsAt, '10:00'),
+          catatan: session.catatan,
+        }
         : {
-            ...EMPTY_SESSION_FORM,
-            labId: classLab ? classLab.id : null,
-            ruangan: classLab ? classLab.nama : '',
-            tanggal: toDateInput(null),
-          },
+          ...EMPTY_SESSION_FORM,
+          labId: classLab ? classLab.id : null,
+          ruangan: classLab ? classLab.nama : '',
+          tanggal: toDateInput(null),
+        },
     );
     openDialog({ type: 'session', session });
   };
@@ -161,13 +178,15 @@ export default function AdminClassDetailScreen() {
 
     const resolvedRuangan = selectedLab ? selectedLab.nama : sessionForm.ruangan.trim();
     if (!sessionForm.judul.trim() || !resolvedRuangan) {
-      setDialogError(hasLabs ? 'Judul dan laboratorium wajib diisi.' : 'Judul dan ruangan wajib diisi.');
+      setDialogError(
+        hasLabs ? 'Judul dan laboratorium wajib diisi.' : 'Judul dan ruangan wajib diisi.',
+      );
       return;
     }
     const startsAt = parseDateTime(sessionForm.tanggal, sessionForm.mulai);
     const endsAt = parseDateTime(sessionForm.tanggal, sessionForm.selesai);
     if (!startsAt || !endsAt) {
-      setDialogError('Format tanggal harus YYYY-MM-DD dan jam HH:mm (contoh 2026-11-12 dan 08:00).');
+      setDialogError('Format tanggal harus YYYY-MM-DD dan jam HH:mm.');
       return;
     }
     if (endsAt <= startsAt) {
@@ -193,108 +212,183 @@ export default function AdminClassDetailScreen() {
   const editingLegacySession = Boolean(sessionDialog?.session && !sessionDialog.session.labId);
   const missingSavedLab = Boolean(
     sessionDialog?.session?.labId &&
-      !labsLoading &&
-      !allowedLabs.some((lab) => lab.id === sessionForm.labId),
+    !labsLoading &&
+    !allowedLabs.some((lab) => lab.id === sessionForm.labId),
   );
   const showManualRuangan = !hasLabs || (editingLegacySession && sessionForm.labId === null);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title={cls.kodeKelas} onBack={goBack} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.card}>
-          <Text style={styles.title}>{cls.nama}</Text>
-          <Text style={styles.muted}>{cls.mataPraktikum}</Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Peserta ({members?.length ?? 0})</Text>
-            <View style={styles.readOnlyBadge}>
-              <Text style={styles.readOnlyBadgeText}>Baca-saja</Text>
-            </View>
+    <QuestShell
+      activeNav="kelas"
+      title={cls.kodeKelas}
+      subtitle={cls.mataPraktikum}
+      onBack={goBack}
+      roleOverride="asisten"
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {noticeMessage ? (
+          <View
+            style={[
+              styles.noticeBanner,
+              { backgroundColor: palette.successBg, borderColor: palette.successBorder },
+            ]}
+          >
+            <MonolineIcon name="check" size={16} color={palette.successInk} animate />
+            <Text style={[styles.noticeText, { color: palette.successInk }]}>{noticeMessage}</Text>
           </View>
-          <Text style={styles.readOnlyNote}>
-            Distribusi dan perpindahan praktikan antar laboratorium dikelola oleh Aslab.
-          </Text>
-          {membersError ? <ErrorBanner message={getErrorMessage(membersError)} /> : null}
-          {!membersError && (members ?? []).length === 0 ? (
-            <Text style={styles.emptyText}>
-              Belum ada peserta pada kelas ini. Hubungi Aslab untuk penempatan praktikan.
+        ) : null}
+
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={[styles.codePill, { backgroundColor: palette.accentSoftBg }]}>
+            <Text style={[styles.codePillText, { color: palette.accentSoftInk }]}>
+              {cls.kodeKelas}
             </Text>
-          ) : (
-            (members ?? []).map((m) => {
-              const p = profiles[m.uid];
-              return (
-                <View key={m.id} style={styles.itemRow}>
-                  <View style={styles.flex1}>
-                    <Text style={styles.itemTitle}>{p?.nama ?? 'Memuat nama...'}</Text>
-                    <Text style={styles.muted}>
-                      {p?.nomorInduk || '-'} · {p?.email ?? ''}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })
-          )}
+          </View>
+          <Text style={[styles.classTitle, { color: palette.ink }]}>{cls.nama}</Text>
+          <Text style={[styles.muted, { color: palette.inkMuted }]}>{cls.mataPraktikum}</Text>
         </View>
 
-        <View style={styles.card}>
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Sesi ({sessions.length})</Text>
+            <Text style={[styles.sectionTitle, { color: palette.ink }]}>
+              Sesi Praktikum ({sessions.length})
+            </Text>
             <Pressable
               accessibilityRole="button"
-              style={styles.smallButton}
               onPress={() => startSessionForm(null)}
+              style={[styles.addBtn, { backgroundColor: palette.accentBg }]}
             >
-              <Text style={styles.smallButtonText}>+ Sesi</Text>
+              <MonolineIcon name="plus" size={14} color={palette.accentInk} />
+              <Text style={[styles.addBtnText, { color: palette.accentInk }]}>Tambah Sesi</Text>
             </Pressable>
           </View>
+
           {sessionsError ? (
-            <View style={styles.sessionErrorBox}>
+            <View style={styles.stackGap}>
               <ErrorBanner message={getErrorMessage(sessionsError)} />
-              <Pressable accessibilityRole="button" onPress={retrySessions} style={styles.linkButton}>
-                <Text style={styles.linkText}>Muat ulang daftar sesi</Text>
-              </Pressable>
+              <PrimaryButton label="Muat ulang sesi" tone="neutral" onPress={retrySessions} />
             </View>
           ) : sessionsLoading ? (
-            <Text style={styles.emptyText}>Memuat sesi...</Text>
+            <Text style={[styles.muted, { color: palette.inkMuted }]}>Memuat sesi...</Text>
           ) : sessions.length === 0 ? (
-            <Text style={styles.emptyText}>Belum ada sesi untuk kelas ini.</Text>
+            <Text style={[styles.muted, { color: palette.inkMuted }]}>
+              Belum ada sesi untuk kelas ini.
+            </Text>
           ) : (
             sessions.map((s) => (
-              <View key={s.id} style={styles.sessionItem}>
+              <View
+                key={s.id}
+                style={[styles.sessionRow, { backgroundColor: palette.surfaceSubtle }]}
+              >
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push(`/asisten/${s.id}` as Href)}
-                  style={styles.flex1}
+                  style={styles.stackGap}
                 >
-                  <Text style={styles.itemTitle}>{s.judul}</Text>
-                  <Text style={styles.muted}>{formatSessionTime(s.startsAt, s.endsAt)}</Text>
-                  <Text style={styles.muted}>
-                    {s.ruangan} · {s.status.replace('_', ' ')}
+                  <Text style={[styles.sessionName, { color: palette.ink }]}>{s.judul}</Text>
+                  <Text style={[styles.muted, { color: palette.inkMuted }]}>
+                    {formatSessionTime(s.startsAt, s.endsAt)} · {s.ruangan}
                   </Text>
                 </Pressable>
-                <View style={styles.sessionActions}>
+
+                <SessionNoteCallout catatan={s.catatan} />
+
+                <View style={styles.sessionActionsRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push(`/asisten/${s.id}` as Href)}
+                    style={[styles.pillAction, { backgroundColor: palette.primaryBg }]}
+                  >
+                    <Text style={[styles.pillActionText, { color: palette.primaryInk }]}>
+                      Buka / Pantau
+                    </Text>
+                  </Pressable>
+
+                  {s.status === 'BELUM_DIBUKA' ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setRescheduleTarget(s)}
+                      style={[
+                        styles.pillAction,
+                        { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1 },
+                      ]}
+                    >
+                      <Text style={[styles.pillActionText, { color: palette.ink }]}>
+                        Izin Jadwal
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
                   <Pressable
                     accessibilityRole="button"
                     onPress={() => startSessionForm(s)}
-                    style={styles.linkButton}
+                    style={[styles.pillAction, { backgroundColor: palette.surfaceMuted }]}
                   >
-                    <Text style={styles.linkText}>Ubah</Text>
+                    <Text style={[styles.pillActionText, { color: palette.ink }]}>Ubah</Text>
                   </Pressable>
+
                   {s.status === 'BELUM_DIBUKA' ? (
                     <Pressable
                       accessibilityRole="button"
                       onPress={() => openDialog({ type: 'deleteSession', session: s })}
-                      style={styles.dangerLink}
+                      style={[styles.pillAction, { backgroundColor: palette.dangerBg }]}
                     >
-                      <Text style={styles.dangerLinkText}>Hapus</Text>
+                      <Text style={[styles.pillActionText, { color: palette.dangerInk }]}>
+                        Hapus
+                      </Text>
                     </Pressable>
                   ) : null}
                 </View>
               </View>
             ))
+          )}
+        </View>
+
+        <View
+          style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        >
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: palette.ink }]}>
+              Peserta ({members?.length ?? 0})
+            </Text>
+            <View style={[styles.readBadge, { backgroundColor: palette.surfaceSubtle }]}>
+              <Text style={[styles.readBadgeText, { color: palette.inkMuted }]}>Baca-saja</Text>
+            </View>
+          </View>
+          <Text style={[styles.muted, { color: palette.inkMuted }]}>
+            Distribusi dan perpindahan praktikan antar laboratorium dikelola oleh Aslab.
+          </Text>
+
+          {membersError ? <ErrorBanner message={getErrorMessage(membersError)} /> : null}
+          {!membersError && (members ?? []).length === 0 ? (
+            <Text style={[styles.muted, { color: palette.inkMuted }]}>
+              Belum ada peserta pada kelas ini.
+            </Text>
+          ) : (
+            (members ?? []).map((m) => {
+              const p = profiles[m.uid];
+              return (
+                <View
+                  key={m.id}
+                  style={[styles.memberRow, { backgroundColor: palette.surfaceSubtle }]}
+                >
+                  <Text style={[styles.memberName, { color: palette.ink }]}>
+                    {p?.nama ?? 'Memuat nama...'}
+                  </Text>
+                  <Text style={[styles.muted, { color: palette.inkMuted }]}>
+                    {p?.nomorInduk || '-'} · {p?.email ?? ''}
+                  </Text>
+                </View>
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -313,28 +407,25 @@ export default function AdminClassDetailScreen() {
             placeholder="Contoh: Modul 1 - React Native Dasar"
           />
 
-          <View style={styles.labFieldGroup}>
-            <Text style={styles.labFieldLabel}>Laboratorium</Text>
-
+          <View style={styles.stackGap}>
+            <Text style={[styles.fieldLabel, { color: palette.inkSoft }]}>Laboratorium</Text>
             {labsError ? (
-              <View style={styles.sessionErrorBox}>
+              <View style={styles.stackGap}>
                 <ErrorBanner message={getErrorMessage(labsError)} />
-                <Pressable accessibilityRole="button" onPress={retryLabs} style={styles.linkButton}>
-                  <Text style={styles.linkText}>Muat ulang daftar laboratorium</Text>
-                </Pressable>
+                <PrimaryButton label="Muat ulang lab" tone="neutral" onPress={retryLabs} />
               </View>
             ) : labsLoading ? (
-              <Text style={styles.muted}>Memuat daftar laboratorium...</Text>
+              <Text style={[styles.muted, { color: palette.inkMuted }]}>
+                Memuat daftar laboratorium...
+              </Text>
             ) : hasLabs ? (
               <View style={styles.labChipsWrap}>
                 {allowedLabs.map((lab) => {
                   const selected = sessionForm.labId === lab.id;
-                  const isClassLab = lab.classId === cls.id;
                   return (
                     <Pressable
                       key={lab.id}
                       accessibilityRole="button"
-                      accessibilityState={{ selected }}
                       onPress={() =>
                         setSessionForm((f) => ({
                           ...f,
@@ -342,42 +433,34 @@ export default function AdminClassDetailScreen() {
                           ruangan: lab.nama,
                         }))
                       }
-                      style={[styles.labChip, selected && styles.labChipSelected]}
+                      style={[
+                        styles.labChip,
+                        {
+                          backgroundColor: selected ? palette.accentBg : palette.surfaceSubtle,
+                          borderColor: selected ? palette.accentBg : palette.border,
+                        },
+                      ]}
                     >
-                      <Text style={[styles.labChipText, selected && styles.labChipTextSelected]}>
-                        {lab.nama} ({lab.radiusMeter} m){isClassLab ? ' · Lab Kelas Ini' : ''}
+                      <Text
+                        style={[
+                          styles.labChipText,
+                          { color: selected ? palette.accentInk : palette.inkSoft },
+                        ]}
+                      >
+                        {lab.nama} ({lab.radiusMeter} m)
                       </Text>
                     </Pressable>
                   );
                 })}
-                {editingLegacySession ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: sessionForm.labId === null }}
-                    onPress={() => setSessionForm((f) => ({ ...f, labId: null }))}
-                    style={[styles.labChip, sessionForm.labId === null && styles.labChipSelected]}
-                  >
-                    <Text
-                      style={[
-                        styles.labChipText,
-                        sessionForm.labId === null && styles.labChipTextSelected,
-                      ]}
-                    >
-                      Tanpa Lab (Sesi Lama)
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
             ) : (
-              <View style={styles.emptyLabNotice}>
-                <Text style={styles.emptyLabNoticeText}>
-                  Belum ada data laboratorium. Hubungi Aslab untuk menambahkan laboratorium agar validasi lokasi aktif.
-                </Text>
-              </View>
+              <Text style={[styles.muted, { color: palette.inkMuted }]}>
+                Belum ada data laboratorium. Hubungi Aslab untuk menambahkan laboratorium.
+              </Text>
             )}
 
             {missingSavedLab ? (
-              <Text style={styles.labWarningText}>
+              <Text style={[styles.warningSmall, { color: palette.warningInk }]}>
                 Laboratorium sesi ini sudah dihapus atau bukan milik kelas ini. Pilih laboratorium kelas Anda di atas.
               </Text>
             ) : null}
@@ -399,7 +482,6 @@ export default function AdminClassDetailScreen() {
             onChangeText={(v) => setSessionForm((f) => ({ ...f, tanggal: v }))}
             placeholder="2026-11-12"
             autoCapitalize="none"
-            keyboardType="numbers-and-punctuation"
           />
           <View style={styles.row}>
             <View style={styles.flex1}>
@@ -409,7 +491,6 @@ export default function AdminClassDetailScreen() {
                 onChangeText={(v) => setSessionForm((f) => ({ ...f, mulai: v }))}
                 placeholder="08:00"
                 autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
               />
             </View>
             <View style={styles.flex1}>
@@ -419,7 +500,6 @@ export default function AdminClassDetailScreen() {
                 onChangeText={(v) => setSessionForm((f) => ({ ...f, selesai: v }))}
                 placeholder="10:00"
                 autoCapitalize="none"
-                keyboardType="numbers-and-punctuation"
               />
             </View>
           </View>
@@ -434,7 +514,7 @@ export default function AdminClassDetailScreen() {
           {dialogError && sessionDialog ? <ErrorBanner message={dialogError} /> : null}
           <PrimaryButton
             label={sessionDialog?.session ? 'Simpan Perubahan' : 'Buat Sesi'}
-            tone="asisten"
+            tone="accent"
             onPress={() => saveSession(sessionDialog?.session ?? null)}
             loading={busy}
           />
@@ -444,104 +524,90 @@ export default function AdminClassDetailScreen() {
       <ConfirmSheet
         visible={dialog?.type === 'deleteSession'}
         title="Hapus sesi ini?"
-        message={`Sesi "${dialog?.type === 'deleteSession' ? dialog.session.judul : ''}" beserta data presensi dan pengajuan izin pada sesi ini akan dihapus permanen.${dialogError && dialog?.type === 'deleteSession' ? `\n\n${dialogError}` : ''}`}
+        message={`Sesi "${dialog?.type === 'deleteSession' ? dialog.session.judul : ''}" beserta data presensi dan izin terkait akan dihapus permanen.${dialogError && dialog?.type === 'deleteSession' ? `\n\n${dialogError}` : ''}`}
         confirmLabel="Ya, Hapus Sesi"
         loading={busy}
-        onConfirm={() => dialog?.type === 'deleteSession' && void run(() => deleteSession(dialog.session.id))}
+        onConfirm={() =>
+          dialog?.type === 'deleteSession' && void run(() => deleteSession(dialog.session.id))
+        }
         onCancel={() => setDialog(null)}
       />
-    </SafeAreaView>
+
+      <RescheduleIzinSheet
+        visible={Boolean(rescheduleTarget)}
+        session={rescheduleTarget}
+        labs={labs ?? []}
+        allSessions={allSessions ?? []}
+        onClose={() => setRescheduleTarget(null)}
+        onSuccess={(msg) => setNoticeMessage(msg)}
+      />
+    </QuestShell>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: {
-    backgroundColor: colors.card,
+  centerWrap: { flex: 1, justifyContent: 'center' },
+  content: { padding: 14, paddingBottom: 36, gap: 14 },
+  noticeBanner: {
     borderRadius: 16,
-    padding: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  title: { fontSize: 20, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 12, color: '#475569', lineHeight: 18 },
-  row: { flexDirection: 'row', gap: 12 },
-  flex1: { flex: 1, minWidth: 0 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.label },
-  readOnlyBadge: {
-    backgroundColor: '#F5F3FF',
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  readOnlyBadgeText: { fontSize: 11, fontWeight: '800', color: '#5B21B6' },
-  readOnlyNote: { fontSize: 12, color: '#475569', lineHeight: 18 },
-  smallButton: {
-    minHeight: 40,
-    backgroundColor: colors.asisten,
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  smallButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  emptyText: { fontSize: 13, color: '#475569', lineHeight: 19 },
-  itemRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  sessionItem: {
+  noticeText: { flex: 1, fontFamily: FontFamilies.sansMedium, fontSize: 13 },
+  card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
+  codePill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  codePillText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  classTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 22 },
+  muted: {
+    fontFamily: FontFamilies.sansRegular,
+    fontSize: 12,
+    lineHeight: 18,
+    fontVariant: ['tabular-nums'],
+  },
+  sectionHeader: {
     flexDirection: 'row',
-    gap: 10,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  sessionActions: { justifyContent: 'center', gap: 6, alignItems: 'flex-end' },
-  sessionErrorBox: { gap: 6, alignItems: 'flex-start' },
-  linkButton: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 8, justifyContent: 'center' },
-  linkText: { fontSize: 13, fontWeight: '700', color: colors.asisten },
-  dangerLink: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 8, justifyContent: 'center' },
-  dangerLinkText: { fontSize: 13, fontWeight: '700', color: colors.danger },
-  sheetForm: { gap: 14, paddingBottom: 8 },
-  labFieldGroup: { gap: 8 },
-  labFieldLabel: { fontSize: 13, fontWeight: '600', color: colors.label },
-  labChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  labChip: {
-    minHeight: 40,
+  sectionTitle: { fontFamily: FontFamilies.serifSemiBold, fontSize: 18 },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 999,
+    paddingHorizontal: 13,
     paddingVertical: 8,
+  },
+  addBtnText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  stackGap: { gap: 4 },
+  sessionRow: { borderRadius: 18, padding: 14, gap: 10 },
+  sessionName: { fontFamily: FontFamilies.serifSemiBold, fontSize: 16 },
+  sessionActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pillAction: {
+    borderRadius: 999,
     paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    backgroundColor: colors.bg,
-    justifyContent: 'center',
+    paddingVertical: 7,
   },
-  labChipSelected: {
-    borderColor: colors.asisten,
-    backgroundColor: '#EDE9FE',
+  pillActionText: { fontFamily: FontFamilies.sansSemiBold, fontSize: 12 },
+  readBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  readBadgeText: { fontFamily: FontFamilies.sansMedium, fontSize: 11 },
+  memberRow: { borderRadius: 14, padding: 12, gap: 2 },
+  memberName: { fontFamily: FontFamilies.sansSemiBold, fontSize: 14 },
+  sheetForm: { gap: 12, paddingBottom: 8 },
+  fieldLabel: { fontFamily: FontFamilies.sansMedium, fontSize: 13 },
+  labChipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  labChip: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  labChipText: {
+    fontFamily: FontFamilies.sansMedium,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
-  labChipText: { fontSize: 13, fontWeight: '600', color: colors.label },
-  labChipTextSelected: { color: '#5B21B6', fontWeight: '700' },
-  emptyLabNotice: {
-    backgroundColor: '#F5F3FF',
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    borderRadius: 10,
-    padding: 12,
-    gap: 4,
-    alignItems: 'flex-start',
-  },
-  emptyLabNoticeText: { fontSize: 12, color: colors.label, lineHeight: 18 },
-  labWarningText: { fontSize: 12, fontWeight: '600', color: colors.dangerText },
+  warningSmall: { fontFamily: FontFamilies.sansRegular, fontSize: 12, lineHeight: 17 },
+  row: { flexDirection: 'row', gap: 10 },
+  flex1: { flex: 1 },
 });

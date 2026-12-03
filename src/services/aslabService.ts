@@ -494,10 +494,12 @@ export async function assignUsersToLab(
       continue;
     }
     if (matched.role !== targetRole) {
-      const expectedLabel = targetRole === 'praktikan' ? 'Praktikan' : 'Asprak (Asisten)';
+      const actualLabel =
+        matched.role === 'asisten' ? 'Asprak' : matched.role === 'aslab' ? 'Aslab' : 'Praktikan';
+      const expectedLabel = targetRole === 'praktikan' ? 'Praktikan' : 'Asprak';
       failed.push({
         label,
-        reason: `Peran akun adalah "${matched.role}", bukan ${expectedLabel}.`,
+        reason: `Peran akun adalah "${actualLabel}", bukan ${expectedLabel}.`,
       });
       continue;
     }

@@ -12,6 +12,7 @@ import { FontFamilies } from '@/constants/theme';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import type { PushRegistrationStatus } from '@/hooks/use-push-registration';
 import { formatSessionTime } from '@/lib/format';
+import { sortSessionsForDisplay } from '@/lib/session-sort';
 import { formatRupiah } from '@/services/paymentService';
 import type { ClassDoc, LabDoc, SessionDoc, SessionStatus } from '@/types/firebase';
 
@@ -113,6 +114,8 @@ export function JadwalWorkspace({
       : null,
   );
 
+  const displaySessions = useMemo(() => sortSessionsForDisplay(sessions), [sessions]);
+
   const classLabel = useMemo(() => {
     const map: Record<string, string> = {};
     classes.forEach((c) => {
@@ -140,9 +143,9 @@ export function JadwalWorkspace({
   }, [sessions]);
 
   const anchorDate = useMemo(() => {
-    const upcoming = sessions.find((s) => s.status !== 'DITUTUP') ?? sessions[0];
+    const upcoming = displaySessions.find((s) => s.status !== 'DITUTUP') ?? displaySessions[0];
     return upcoming?.startsAt ? upcoming.startsAt.toDate() : new Date();
-  }, [sessions]);
+  }, [displaySessions]);
 
   const weekDays = useMemo(() => {
     const monday = getMondayOfWeek(anchorDate, weekOffset);
@@ -162,17 +165,13 @@ export function JadwalWorkspace({
   }, [anchorDate, sessionDaySet, weekOffset]);
 
   const spotlightSession = useMemo(
-    () =>
-      sessions.find((s) => s.status === 'DIBUKA') ??
-      sessions.find((s) => s.status === 'BELUM_DIBUKA') ??
-      sessions[0] ??
-      null,
-    [sessions],
+    () => displaySessions[0] ?? null,
+    [displaySessions],
   );
 
   const filteredSessions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return sessions.filter((s) => {
+    return displaySessions.filter((s) => {
       if (selectedFilter !== 'SEMUA' && s.status !== selectedFilter) return false;
       if (selectedDayKey) {
         if (!s.startsAt || toDayKey(s.startsAt.toDate()) !== selectedDayKey) return false;
@@ -186,7 +185,7 @@ export function JadwalWorkspace({
         clsText.includes(q)
       );
     });
-  }, [classLabel, searchQuery, selectedDayKey, selectedFilter, sessions]);
+  }, [classLabel, displaySessions, searchQuery, selectedDayKey, selectedFilter]);
 
   const getStatusChipStyle = (status: SessionStatus) => {
     if (status === 'DIBUKA') {
@@ -337,6 +336,29 @@ export function JadwalWorkspace({
             </Pressable>
 
             <View style={styles.quickStack}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onOpenKelasSaya}
+                style={({ pressed }) => [
+                  styles.quickTile,
+                  { backgroundColor: palette.surfaceSubtle },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={[styles.tileIconCircle, { backgroundColor: palette.surface }]}>
+                  <MonolineIcon name="classes" size={17} color={palette.ink} />
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={[styles.tileTitle, { color: palette.ink }]}>Kelas Saya</Text>
+                  <Text style={[styles.tileSub, { color: palette.inkMuted }]}>
+                    {classes.length > 0
+                      ? `${classes.length} kelas yang sedang diikuti`
+                      : 'Belum terdaftar pada kelas'}
+                  </Text>
+                </View>
+                <MonolineIcon name="chevronRight" size={16} color={palette.inkMuted} />
+              </Pressable>
+
               <Pressable
                 accessibilityRole="button"
                 onPress={onOpenRiwayat}
@@ -844,7 +866,9 @@ export function JadwalWorkspace({
                     sessions.length === 0
                       ? role === 'asisten'
                         ? 'Buat sesi baru lewat menu Kelas Saya pada kelas yang Anda ampu.'
-                        : 'Anda belum terdaftar pada kelas mana pun atau belum ada sesi terjadwal.'
+                        : classes.length > 0
+                          ? `Anda mengikuti ${classes.length} kelas, tetapi belum ada sesi yang dijadwalkan.`
+                          : 'Anda belum terdaftar pada kelas mana pun.'
                       : 'Ubah kata kunci pencarian, status filter, atau hapus filter tanggal.'
                   }
                 />

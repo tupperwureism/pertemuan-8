@@ -16,6 +16,7 @@ import { MonolineIcon } from '@/components/ui/monoline-icons';
 import { QuestShell } from '@/components/ui/quest-shell';
 import { SessionNoteCallout } from '@/components/ui/reschedule-callout';
 import { DetailSkeleton } from '@/components/ui/skeleton-preview';
+import { TimePickerField } from '@/components/ui/time-picker-field';
 import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
@@ -27,6 +28,7 @@ import {
   useVisibleClasses,
 } from '@/hooks/use-firestore-data';
 import { formatSessionTime, parseDateTime, toDateInput, toTimeInput } from '@/lib/format';
+import { sortSessionsForDisplay } from '@/lib/session-sort';
 import { getErrorMessage } from '@/services/authService';
 import { createSession, deleteSession, updateSession } from '@/services/sessionService';
 import type { SessionDoc } from '@/types/firebase';
@@ -66,7 +68,7 @@ export default function AdminClassDetailScreen() {
 
   const cls = classes?.find((c) => c.id === classId);
   const sessions = useMemo(
-    () => (allSessions ?? []).filter((s) => s.classId === classId),
+    () => sortSessionsForDisplay((allSessions ?? []).filter((s) => s.classId === classId)),
     [allSessions, classId],
   );
   const classLabs = useMemo(
@@ -86,12 +88,14 @@ export default function AdminClassDetailScreen() {
   const [dialogError, setDialogError] = useState('');
   const [noticeMessage, setNoticeMessage] = useState('');
   const [sessionForm, setSessionForm] = useState(EMPTY_SESSION_FORM);
+  const [activeTimePicker, setActiveTimePicker] = useState<'mulai' | 'selesai' | null>(null);
 
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace('/asisten/admin' as Href);
 
   const openDialog = (next: Dialog) => {
     setDialogError('');
+    setActiveTimePicker(null);
     setDialog(next);
   };
 
@@ -483,26 +487,24 @@ export default function AdminClassDetailScreen() {
             placeholder="2026-11-12"
             autoCapitalize="none"
           />
-          <View style={styles.row}>
-            <View style={styles.flex1}>
-              <FormField
-                label="Mulai (HH:mm)"
-                value={sessionForm.mulai}
-                onChangeText={(v) => setSessionForm((f) => ({ ...f, mulai: v }))}
-                placeholder="08:00"
-                autoCapitalize="none"
-              />
-            </View>
-            <View style={styles.flex1}>
-              <FormField
-                label="Selesai (HH:mm)"
-                value={sessionForm.selesai}
-                onChangeText={(v) => setSessionForm((f) => ({ ...f, selesai: v }))}
-                placeholder="10:00"
-                autoCapitalize="none"
-              />
-            </View>
-          </View>
+          <TimePickerField
+            label="Jam mulai"
+            value={sessionForm.mulai}
+            open={activeTimePicker === 'mulai'}
+            onToggle={() =>
+              setActiveTimePicker((current) => (current === 'mulai' ? null : 'mulai'))
+            }
+            onChange={(mulai) => setSessionForm((form) => ({ ...form, mulai }))}
+          />
+          <TimePickerField
+            label="Jam selesai"
+            value={sessionForm.selesai}
+            open={activeTimePicker === 'selesai'}
+            onToggle={() =>
+              setActiveTimePicker((current) => (current === 'selesai' ? null : 'selesai'))
+            }
+            onChange={(selesai) => setSessionForm((form) => ({ ...form, selesai }))}
+          />
           <FormField
             label="Catatan (opsional)"
             maxLength={500}

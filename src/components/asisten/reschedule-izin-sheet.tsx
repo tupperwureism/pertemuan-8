@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorBanner, FormField, FormSheet, PrimaryButton } from '@/components/screen-kit';
 import { MonolineIcon } from '@/components/ui/monoline-icons';
+import { TimePickerField } from '@/components/ui/time-picker-field';
 import { FontFamilies } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
@@ -105,6 +106,7 @@ function RescheduleIzinForm({
   const [extraNote, setExtraNote] = useState(parsedNote.noteBody);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [activeTimePicker, setActiveTimePicker] = useState<'mulai' | 'selesai' | null>(null);
 
   const parsedStart = useMemo(() => parseDateTime(tanggal, mulai), [tanggal, mulai]);
   const parsedEnd = useMemo(() => parseDateTime(tanggal, selesai), [tanggal, selesai]);
@@ -268,26 +270,24 @@ function RescheduleIzinForm({
           autoCapitalize="none"
         />
 
-        <View style={styles.rowTwo}>
-          <View style={styles.flex1}>
-            <FormField
-              label="Jam Mulai (HH:MM)"
-              value={mulai}
-              onChangeText={setMulai}
-              placeholder="08:00"
-              autoCapitalize="none"
-            />
-          </View>
-          <View style={styles.flex1}>
-            <FormField
-              label="Jam Selesai (HH:MM)"
-              value={selesai}
-              onChangeText={setSelesai}
-              placeholder="10:00"
-              autoCapitalize="none"
-            />
-          </View>
-        </View>
+        <TimePickerField
+          label="Jam mulai"
+          value={mulai}
+          open={activeTimePicker === 'mulai'}
+          onToggle={() =>
+            setActiveTimePicker((current) => (current === 'mulai' ? null : 'mulai'))
+          }
+          onChange={setMulai}
+        />
+        <TimePickerField
+          label="Jam selesai"
+          value={selesai}
+          open={activeTimePicker === 'selesai'}
+          onToggle={() =>
+            setActiveTimePicker((current) => (current === 'selesai' ? null : 'selesai'))
+          }
+          onChange={setSelesai}
+        />
 
         {allowedLabs.length > 0 ? (
           <View style={styles.section}>
@@ -401,7 +401,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   chipText: { fontFamily: FontFamilies.sansMedium, fontSize: 12 },
-  rowTwo: { flexDirection: 'row', gap: 10 },
   flex1: { flex: 1 },
   conflictBox: {
     borderRadius: 14,

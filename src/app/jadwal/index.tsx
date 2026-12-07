@@ -79,7 +79,11 @@ function JadwalRoleWorkspace({ activeRole }: { activeRole: 'praktikan' | 'asiste
       onOpenRiwayat={() => router.push('/praktikan/riwayat' as Href)}
       onOpenIzin={() => router.push('/praktikan/izin' as Href)}
       onOpenDenda={() => router.push('/praktikan/denda' as Href)}
-      onOpenKelasSaya={() => router.push('/asisten/admin' as Href)}
+      onOpenKelasSaya={() =>
+        router.push(
+          (activeRole === 'asisten' ? '/asisten/admin' : '/praktikan/kelas') as Href,
+        )
+      }
       onOpenPeriksaIzin={() => router.push('/asisten/izin' as Href)}
     />
   );
